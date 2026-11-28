@@ -124,7 +124,7 @@ function HistoryPage() {
 export default function HomeMeals({ reportUrl }) {
   const [page, setPage] = useState('impor');
   const [historyVersion, bumpHistory] = useState(0);
-  return <div className="shell">
+  return <div className={`shell${page === 'dashboard' ? ' dashboard-shell' : ''}`}>
     <aside className="sidebar">
       <a className="brand" href="/" aria-label="Beranda HomeMeals BI"><span className="brand-mark" aria-hidden="true">H</span><span>HomeMeals<small>Business Intelligence</small></span></a>
       <nav aria-label="Menu utama">

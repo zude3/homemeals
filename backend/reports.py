@@ -21,8 +21,12 @@ def sales(cursor, filters):
     """ + filtered, filters)[0]
     trend = rows(cursor, """
         WITH bulan_aktif AS (
-            SELECT date_trunc('month', w.tanggal)::date AS bulan, sum(f.subtotal) AS omzet
-    """ + filtered + """
+            SELECT date_trunc('month', w.tanggal)::date AS bulan,
+                   sum(f.subtotal) AS omzet,
+                   count(DISTINCT (f.nomor_transaksi, f.waktu_id)) AS transaksi
+            FROM dw.fact_penjualan f JOIN dw.dim_waktu w USING (waktu_id)
+            JOIN dw.dim_status_transaksi s USING (status_id)
+            WHERE %(status)s::text IS NULL OR s.status = %(status)s
             GROUP BY 1
         ), bulan_penuh AS (
             SELECT date_trunc('month', w.tanggal)::date AS bulan, sum(f.subtotal) AS omzet
@@ -32,7 +36,8 @@ def sales(cursor, filters):
             GROUP BY 1
         )
         SELECT a.bulan, a.omzet, p.omzet AS omzet_sebelumnya,
-               (a.omzet - p.omzet) / nullif(p.omzet, 0) AS pertumbuhan
+               (a.omzet - p.omzet) / nullif(p.omzet, 0) AS pertumbuhan,
+               a.transaksi
         FROM bulan_aktif a LEFT JOIN bulan_penuh p ON p.bulan = a.bulan - interval '1 month'
         ORDER BY a.bulan
     """, filters)

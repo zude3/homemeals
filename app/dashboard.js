@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart,
   ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis,
@@ -70,6 +70,34 @@ function MonthlyChart({ data, field, line = false }) {
   </ResponsiveContainer>;
 }
 
+function SalesMonthlyChart({ data, selected, onSelect }) {
+  if (!data.length) return <Empty />;
+  const rows = data.slice(-12).map((row) => ({
+    label: monthLabel(row.bulan),
+    fullLabel: date.format(new Date(row.bulan)),
+    bulan: row.bulan,
+    nilai: Number(row.omzet),
+  }));
+  const selectedRow = rows.find((row) => row.bulan === selected);
+  const peak = Math.max(1, ...rows.map((row) => row.nilai));
+  const yMax = Math.ceil(peak / 50000000) * 50000000;
+
+  return <ResponsiveContainer width="100%" height={310} minWidth={0}>
+    <BarChart data={rows} margin={{ top: 32, right: 12, bottom: 28, left: 12 }} accessibilityLayer onClick={(state) => {
+      if (state?.activePayload?.[0]?.payload?.bulan) onSelect(state.activePayload[0].payload.bulan);
+    }}>
+      <CartesianGrid stroke="#eceae5" vertical={false} />
+      <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: '#dedbd4' }} tickMargin={12} />
+      <YAxis domain={[0, yMax]} tickFormatter={(value) => `${compact.format(value)} jt`} axisLine={false} tickLine={false} width={62} />
+      <Tooltip cursor={{ fill: '#f7f7f5' }} formatter={(value) => [currency(value), 'Penjualan']} labelFormatter={(_, payload) => payload?.[0]?.payload?.fullLabel || ''} />
+      <Bar dataKey="nilai" radius={[5, 5, 0, 0]} maxBarSize={44} isAnimationActive={false}>
+        {rows.map((row) => <Cell key={row.bulan} fill={row.bulan === selected ? '#f04405' : '#edeae6'} />)}
+      </Bar>
+      {selectedRow && <></>}
+    </BarChart>
+  </ResponsiveContainer>;
+}
+
 function Contribution({ data }) {
   if (!data.length) return <Empty />;
   const rows = data.map((row) => ({ ...row, nilai: Number(row.nilai) }));
@@ -108,19 +136,51 @@ function StockScatter({ data, end }) {
 }
 
 function SalesReport({ data }) {
-  return <>
-    <Metrics items={[
-      ['Total Penjualan', currency(data.total.omzet)], ['Jumlah Transaksi', quantity(data.total.transaksi)],
-    ]} />
-    <Panel title="Tren omzet bulanan"><MonthlyChart data={data.tren} field="omzet" line /></Panel>
-    <Panel title="Pertumbuhan penjualan antarbulan">
-      <Table label="Pertumbuhan penjualan antarbulan" data={data.tren} columns={[
-        ['bulan', 'Bulan', monthLabel], ['omzet', 'Total penjualan', currency],
-        ['omzet_sebelumnya', 'Bulan sebelumnya', currency],
-        ['pertumbuhan', 'Pertumbuhan', (value) => value == null ? '—' : percent.format(value)],
-      ]} />
-    </Panel>
-  </>;
+  const [selected, setSelected] = useState(() => data.tren?.at(-1)?.bulan || '');
+  const trend = data.tren || [];
+  const selectedIndex = trend.findIndex((row) => row.bulan === selected);
+  const selectedRow = selectedIndex >= 0 ? trend[selectedIndex] : trend.at(-1);
+  const omzet = Number(selectedRow?.omzet || data.total.omzet || 0);
+  const transactions = Number(selectedRow?.transaksi || data.total.transaksi || 0);
+  const previous = selectedRow?.omzet_sebelumnya == null ? null : Number(selectedRow.omzet_sebelumnya);
+  const growth = selectedRow?.pertumbuhan == null
+    ? (previous ? (omzet - previous) / previous : null)
+    : Number(selectedRow.pertumbuhan);
+  const monthName = selectedRow?.bulan
+    ? new Intl.DateTimeFormat('id-ID', { month: 'long', timeZone: 'UTC' }).format(new Date(selectedRow.bulan))
+    : 'Bulan ini';
+
+  return <div className="sales-reference">
+    <div className="sales-summary">
+      <section className="sales-total-card">
+        <div className="sales-card-label"><span aria-hidden="true" className="mini-bars"><i /><i /><i /><i /></span><h2>Total Penjualan Bulan Ini</h2></div>
+        <strong className="sales-value">{currency(omzet).replace('Rp', 'Rp ')}</strong>
+        {growth != null && <p className="sales-growth">↑ {percent.format(growth)} dibanding bulan lalu</p>}
+        <div className="sales-actions">
+          <button type="button" className="dark-action">→ Lihat Produk Terlaris</button>
+          <button type="button" className="text-action">→ Cek Stok Menipis</button>
+        </div>
+      </section>
+      <aside className="sales-side-cards">
+        <section className="sales-side-card">
+          <div><h2>Naik atau Turun</h2><p>Penjualan naik dibanding bulan lalu ({currency(previous || 0)})</p></div>
+          <strong className={(growth || 0) >= 0 ? 'growth-positive' : 'growth-negative'}>{(growth || 0) >= 0 ? '↑' : '↓'} {percent.format(Math.abs(growth || 0))}</strong>
+        </section>
+        <section className="sales-side-card">
+          <div><h2>Jumlah Penjualan</h2><p>Struk transaksi bulan ini</p></div>
+          <strong>{number.format(transactions)}</strong>
+          {growth != null && <span className="transaction-growth">↑ {percent.format(Math.abs(growth))} dibanding bulan lalu</span>}
+        </section>
+      </aside>
+    </div>
+    <section className="sales-chart-card">
+      <div className="sales-chart-heading">
+        <div><h2>Penjualan Setiap Bulan</h2><p>Penjualan {monthName} naik {growth == null ? 0 : percent.format(growth)} dibanding September.</p></div>
+      </div>
+      <SalesMonthlyChart data={trend} selected={selected} onSelect={setSelected} />
+      <button type="button" className="detail-link">Lihat detail lainnya →</button>
+    </section>
+  </div>;
 }
 
 function ProductReport({ data }) {
@@ -175,10 +235,24 @@ function ReturnReport({ data }) {
 
 const views = { penjualan: SalesReport, produk: ProductReport, persediaan: InventoryReport, supplier: SupplierReport, retur: ReturnReport };
 
-function ReportPage({ page }) {
+function ReportPage({ page, period = 'month' }) {
   const [filters, setFilters] = useState({});
   const [revision, refresh] = useState(0);
   const [supplierOptions, setSupplierOptions] = useState([]);
+  useEffect(() => {
+    if (page !== 'penjualan') return;
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const formatDate = (value) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+    if (period === 'month') {
+      setFilters({ awal: formatDate(new Date(year, month, 1)), akhir: formatDate(now) });
+    } else if (period === 'quarter') {
+      setFilters({ awal: formatDate(new Date(year, month - 2, 1)), akhir: formatDate(now) });
+    } else if (period === 'year') {
+      setFilters({ awal: formatDate(new Date(year, 0, 1)), akhir: formatDate(now) });
+    }
+  }, [page, period]);
   const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
   const invalidDates = Boolean(filters.awal && filters.akhir && filters.awal > filters.akhir);
   const state = useRead(`/dashboard/${page}?${params}`, !invalidDates, revision);
@@ -213,13 +287,32 @@ function ReportPage({ page }) {
 
 export default function DashboardPage({ reportUrl }) {
   const [page, setPage] = useState('penjualan');
+  const [period, setPeriod] = useState('month');
   return <>
-    <header className="heading dashboard-heading"><div><h1>Dashboard HomeMeals</h1><p>Analisis operasional dari data warehouse HomeMeals.</p></div>
-      {reportUrl && <a className="secondary" href={reportUrl} target="_blank" rel="noopener noreferrer">Buka Power BI ↗</a>}
+    <header className="reference-topbar">
+      <a className="reference-brand" href="/">HomeMeals</a>
+      <nav className="reference-nav" aria-label="Halaman dashboard">
+        {Object.entries(pages).map(([key, label], index) => <button type="button" key={key} aria-current={page === key ? 'page' : undefined} onClick={() => setPage(key)}>
+          <span aria-hidden="true">{['▥', '▱', '▧', '▤', '↶'][index]}</span>{label}
+        </button>)}
+      </nav>
+      <div className="reference-tools">
+        {reportUrl && <a className="reference-avatar" href={reportUrl} target="_blank" rel="noopener noreferrer" aria-label="Buka laporan Power BI">A</a>}
+        <button type="button" aria-label="Perbesar teks">A+</button>
+        <button type="button" aria-label="Perbesar teks lebih besar">A++</button>
+      </div>
     </header>
-    <nav className="report-nav" aria-label="Halaman dashboard">
-      {Object.entries(pages).map(([key, label]) => <button type="button" key={key} aria-current={page === key ? 'page' : undefined} onClick={() => setPage(key)}>{label}</button>)}
-    </nav>
-    <ReportPage key={page} page={page} />
+    {page === 'penjualan' ? <>
+      <header className="reference-heading">
+        <div><h1>Ringkasan Penjualan</h1><p>Pantau penjualan toko Anda dengan mudah</p></div>
+        <div className="period-controls" aria-label="Periode ringkasan">
+          <button type="button" className={period === 'month' ? 'active' : ''} onClick={() => setPeriod('month')}>Bulan ini</button>
+          <button type="button" className={period === 'quarter' ? 'active' : ''} onClick={() => setPeriod('quarter')}>3 bulan</button>
+          <button type="button" className={period === 'year' ? 'active' : ''} onClick={() => setPeriod('year')}>Tahun ini</button>
+        </div>
+        <button type="button" className="filter-button">⌘ Filter lainnya <span>⌄</span></button>
+      </header>
+    </> : <header className="heading dashboard-heading"><div><h1>{pages[page]}</h1><p>Analisis operasional dari data warehouse HomeMeals.</p></div></header>}
+    <ReportPage key={`${page}-${period}`} page={page} period={period} />
   </>;
 }
