@@ -1,11 +1,10 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import DashboardPage from './dashboard';
-import { LoadState, Metrics, number, request, useRead } from './ui';
+import { LoadState, request, useRead } from './lib/api';
+import { dateTime, number } from './lib/format';
+import Metrics from './components/Metrics';
 
-const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
-const labels = { impor: 'Impor Data', riwayat: 'Riwayat Impor', dashboard: 'Dashboard' };
 
 function Result({ result, expanded = false }) {
   return <section className="panel result">
@@ -26,7 +25,7 @@ function Result({ result, expanded = false }) {
   </section>;
 }
 
-function ImportPage({ onDone }) {
+export function ImportPage({ onDone }) {
   const input = useRef(null);
   const inFlight = useRef(false);
   const [file, setFile] = useState(null);
@@ -98,7 +97,7 @@ function ImportPage({ onDone }) {
   </>;
 }
 
-function HistoryPage() {
+export function HistoryPage() {
   const [selected, select] = useState(null);
   const list = useRead('/impor', true);
   const detail = useRead(`/impor/${selected}`, selected !== null);
@@ -121,24 +120,3 @@ function HistoryPage() {
   </>;
 }
 
-export default function HomeMeals({ reportUrl }) {
-  const [page, setPage] = useState('impor');
-  const [historyVersion, bumpHistory] = useState(0);
-  return <div className={`shell${page === 'dashboard' ? ' dashboard-shell' : ''}`}>
-    <aside className="sidebar">
-      <a className="brand" href="/" aria-label="Beranda HomeMeals BI"><span className="brand-mark" aria-hidden="true">H</span><span>HomeMeals<small>Business Intelligence</small></span></a>
-      <nav aria-label="Menu utama">
-        {Object.entries(labels).map(([key, label], i) => <button type="button" key={key} aria-current={page === key ? 'page' : undefined} onClick={() => setPage(key)}>
-          <span aria-hidden="true">{['↑', '≡', '▦'][i]}</span>{label}
-        </button>)}
-      </nav>
-    </aside>
-    <main className="main">
-      <div className="workspace">
-        <div hidden={page !== 'impor'}><ImportPage onDone={() => bumpHistory((value) => value + 1)} /></div>
-        {page === 'riwayat' && <HistoryPage key={historyVersion} />}
-        {page === 'dashboard' && <DashboardPage reportUrl={reportUrl} />}
-      </div>
-    </main>
-  </div>;
-}

@@ -1,0 +1,7 @@
+export const CONFIG = {
+  AMBANG_MENIPIS: 5,
+  AMBANG_STOK_BANYAK: null,
+  STATUS_OPEN_DEFAULT: true,
+  TOP_N: 5,
+  BULAN_GRAFIK: 12,
+};

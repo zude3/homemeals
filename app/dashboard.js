@@ -5,17 +5,13 @@ import {
   Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart,
   ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis,
 } from 'recharts';
-import { LoadState, Metrics, number, rupiah, useRead } from './ui';
+import { LoadState, useRead } from './lib/api';
+import { compact, currency, date, month, number, percent, quantity, rupiah } from './lib/format';
+import Metrics from './components/Metrics';
 
 const pages = { penjualan: 'Penjualan', produk: 'Produk', persediaan: 'Persediaan', supplier: 'Supplier', retur: 'Retur' };
-const month = new Intl.DateTimeFormat('id-ID', { month: 'short', year: '2-digit', timeZone: 'UTC' });
-const date = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'UTC' });
-const compact = new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 });
-const percent = new Intl.NumberFormat('id-ID', { style: 'percent', maximumFractionDigits: 2 });
 const colors = ['#276248', '#397d8f', '#aa6635', '#655896', '#648440', '#995968', '#826b30', '#547986'];
 const stockColors = { Negatif: '#9d4c33', Nol: '#947126', Positif: '#276248', 'Tidak tercatat': '#606a67' };
-const currency = (value) => value == null ? '—' : rupiah.format(value);
-const quantity = (value) => value == null ? '—' : number.format(value);
 const product = (row) => `${row.nama || 'Tanpa nama'} — ${row.barcode}`;
 const monthLabel = (value) => month.format(new Date(value));
 const dateLabel = (value) => value ? date.format(new Date(value)) : '—';
@@ -285,23 +281,10 @@ function ReportPage({ page, period = 'month' }) {
   </>;
 }
 
-export default function DashboardPage({ reportUrl }) {
-  const [page, setPage] = useState('penjualan');
+export default function DashboardPage({ reportUrl, initialPage = 'penjualan' }) {
+  const [page, setPage] = useState(initialPage);
   const [period, setPeriod] = useState('month');
   return <>
-    <header className="reference-topbar">
-      <a className="reference-brand" href="/">HomeMeals</a>
-      <nav className="reference-nav" aria-label="Halaman dashboard">
-        {Object.entries(pages).map(([key, label], index) => <button type="button" key={key} aria-current={page === key ? 'page' : undefined} onClick={() => setPage(key)}>
-          <span aria-hidden="true">{['▥', '▱', '▧', '▤', '↶'][index]}</span>{label}
-        </button>)}
-      </nav>
-      <div className="reference-tools">
-        {reportUrl && <a className="reference-avatar" href={reportUrl} target="_blank" rel="noopener noreferrer" aria-label="Buka laporan Power BI">A</a>}
-        <button type="button" aria-label="Perbesar teks">A+</button>
-        <button type="button" aria-label="Perbesar teks lebih besar">A++</button>
-      </div>
-    </header>
     {page === 'penjualan' ? <>
       <header className="reference-heading">
         <div><h1>Ringkasan Penjualan</h1><p>Pantau penjualan toko Anda dengan mudah</p></div>
