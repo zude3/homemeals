@@ -91,12 +91,36 @@ function ReturContent() {
   const unit = Number(data?.total?.unit_retur || 0);
   const value = Number(data?.total?.nilai_retur || 0);
   const documents = Number(data?.total?.dokumen || 0);
-  const chartRows = useMemo(() => (data?.tren || []).map((row) => ({
-    ...row,
-    label: monthLabel(row.bulan),
-    unit: Number(row.unit || 0),
-    nilai: Number(row.nilai || 0),
-  })), [data]);
+  const chartRows = useMemo(() => {
+    if (periodKey !== 'all' || !meta?.retur?.awal || !meta?.retur?.akhir) {
+      return (data?.tren || []).map((row) => ({
+        ...row,
+        label: monthLabel(row.bulan),
+        unit: Number(row.unit || 0),
+        nilai: Number(row.nilai || 0),
+      }));
+    }
+    if (!Array.isArray(data?.tren_semua)) return [];
+
+    const annualRows = new Map(data.tren_semua.map((row) => [
+      String(row.tahun).slice(0, 4),
+      { unit: Number(row.unit || 0), nilai: Number(row.nilai || 0) },
+    ]));
+    const startYear = Number(meta.retur.awal.slice(0, 4));
+    const endYear = Number(meta.retur.akhir.slice(0, 4));
+    const rows = [];
+    for (let year = startYear; year <= endYear; year += 1) {
+      const tahun = String(year);
+      const values = annualRows.get(tahun) || { unit: 0, nilai: 0 };
+      rows.push({
+        bulan: `${tahun}-01-01`,
+        label: tahun,
+        ...values,
+      });
+    }
+    return rows;
+  }, [data, meta, periodKey]);
+  const chartDataUnavailable = periodKey === 'all' && !Array.isArray(data?.tren_semua);
 
   const rankRows = rankTab === 'produk'
     ? (data?.per_produk || []).filter((row) => row.nama).slice(0, 5)
@@ -106,21 +130,38 @@ function ReturContent() {
     : null;
   const chartKey = metric === 'unit' ? 'unit' : 'nilai';
   const chartMax = Math.max(0, ...chartRows.map((row) => Number(row[chartKey] || 0)));
-  const highestMonth = chartRows.find((row) => Number(row[chartKey]) === chartMax);
+  const highestPeriod = chartRows.find((row) => Number(row[chartKey]) === chartMax);
+  const chartDescription = chartDataUnavailable
+    ? 'Data tahunan perlu dimuat ulang dari backend.'
+    : periodKey === 'all'
+      ? `Grafik total per tahun dari ${chartRows[0]?.label || '-'} hingga ${chartRows.at(-1)?.label || '-'}.`
+      : 'Grafik selalu menampilkan 12 bulan';
+  const pageHeader = <PageHeader title="Barang Dikembalikan" description="Pantau tren dan nilai barang dikembalikan.">
+    <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key })} />
+    <FilterPanel
+      open={filterOpen}
+      onOpenChange={setFilterOpen}
+      supplierOptions={(data?.supplier || []).map((name) => ({ value: name, label: name }))}
+      productOptions={(meta?.produk || [])}
+      productValue={product}
+      supplierValue={supplier}
+      supplierNote="Filter pemasok memakai data pemasok pada barang dikembalikan."
+      onApply={(form) => { updateUrl({ pemasok: form.get('pemasok') || '', produk: form.get('produk') || '' }); setFilterOpen(false); }}
+      onReset={() => updateUrl({ periode: 'month', pemasok: '', produk: '' })}
+    />
+  </PageHeader>;
 
   if (error) return <main className="workspace">
-    <PageHeader title="Barang Dikembalikan" description="Pantau tren dan nilai barang dikembalikan." />
+    {pageHeader}
     <div className="error" role="alert">{COPY.loadErrorTitle}: {error}</div>
     <button type="button" className="primary" onClick={() => setRevision((value) => value + 1)}>{COPY.retryAction}</button>
   </main>;
   if (loading) return <main className="workspace">
-    <PageHeader title="Barang Dikembalikan" description="Pantau tren dan nilai barang dikembalikan." />
+    {pageHeader}
     <p className="muted" role="status">{COPY.loading}</p>
   </main>;
   if (!unit && !value) return <main className="workspace">
-    <PageHeader title="Barang Dikembalikan" description="Pantau tren dan nilai barang dikembalikan.">
-      <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key })} />
-    </PageHeader>
+    {pageHeader}
     <EmptyState title="Belum ada barang dikembalikan pada periode ini" description="Pilih periode lain atau kembali ke bulan ini." />
     <button type="button" className="primary" onClick={() => updateUrl({ periode: 'month', pemasok: '' })}>{COPY.emptyAction}</button>
   </main>;
@@ -137,21 +178,7 @@ function ReturContent() {
   };
 
   return <main className="workspace">
-    <PageHeader title="Barang Dikembalikan" description="Pantau tren dan nilai barang dikembalikan.">
-      <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key })} />
-    </PageHeader>
-
-    <FilterPanel
-      open={filterOpen}
-      onOpenChange={setFilterOpen}
-      supplierOptions={(data?.supplier || []).map((name) => ({ value: name, label: name }))}
-      productOptions={(meta?.produk || [])}
-      productValue={product}
-      supplierValue={supplier}
-      supplierNote="Filter pemasok memakai data pemasok pada barang dikembalikan."
-      onApply={(form) => { updateUrl({ pemasok: form.get('pemasok') || '', produk: form.get('produk') || '' }); setFilterOpen(false); }}
-      onReset={() => updateUrl({ periode: 'month', pemasok: '', produk: '' })}
-    />
+    {pageHeader}
 
     <div className="kpi-grid return-kpi-grid">
       <section className="kpi-card card">
@@ -167,19 +194,20 @@ function ReturContent() {
     </div>
 
     <div className="return-grid">
-      <ChartCard title="Perkembangan Setiap Bulan" description="Grafik selalu menampilkan 12 bulan">
+      <ChartCard title={periodKey === 'all' ? 'Perkembangan Setiap Tahun' : 'Perkembangan Setiap Bulan'} description={chartDescription}>
         <div className="tab-pills" role="tablist" aria-label="Ukuran grafik retur">
           <button type="button" role="tab" aria-selected={metric === 'unit'} className={metric === 'unit' ? 'active' : ''} onClick={() => setMetric('unit')}>Jumlah Barang</button>
           <button type="button" role="tab" aria-selected={metric === 'nilai'} className={metric === 'nilai' ? 'active' : ''} onClick={() => setMetric('nilai')}>Nilai (Rp)</button>
         </div>
-        {chartRows.length ? <div className="return-chart" role="img" aria-label={`Perkembangan barang dikembalikan selama 12 bulan. Bulan tertinggi ${highestMonth?.label || '-'}.`}>
+        {chartDataUnavailable ? <div className="error" role="alert">{COPY.annualTrendUnavailable}</div>
+          : chartRows.length ? <div className="return-chart" role="img" aria-label={`Perkembangan barang dikembalikan ${periodKey === 'all' ? 'setiap tahun' : 'selama 12 bulan'}. ${periodKey === 'all' ? 'Tahun' : 'Bulan'} tertinggi ${highestPeriod?.label || '-'}.`}>
           <ResponsiveContainer width="100%" height={320} minWidth={0}>
             <BarChart data={chartRows} margin={{ top: 34, right: 12, bottom: 8, left: 4 }} accessibilityLayer>
               <CartesianGrid stroke="var(--border)" vertical={false} />
-              <XAxis dataKey="label" axisLine={false} tickLine={false} tickMargin={12} />
+              <XAxis dataKey="label" axisLine={false} tickLine={false} tickMargin={12} interval={periodKey === 'all' ? 'preserveStartEnd' : 'preserveEnd'} />
               <YAxis axisLine={false} tickLine={false} width={72} tickFormatter={(tick) => metric === 'unit' ? quantity(tick) : `${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(tick / 1000000)} jt`} />
               <Bar dataKey={chartKey} radius={[6, 6, 0, 0]} maxBarSize={44} isAnimationActive={false}>
-                {chartRows.map((row) => <Cell key={row.bulan} fill={Number(row[chartKey]) === chartMax && chartMax > 0 ? 'var(--accent)' : 'var(--track)'} />)}
+                {chartRows.map((row) => <Cell key={row.bulan} fill="var(--accent)" />)}
                 <LabelList dataKey={chartKey} position="top" formatter={(tick) => metric === 'unit' ? `${quantity(tick)} unit` : currencyWhole(tick)} />
               </Bar>
             </BarChart>

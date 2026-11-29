@@ -119,7 +119,7 @@ Database `homemeals_dw`, skema `dw` (Kimball). 3 fakta, 4 dimensi.
 | Kurang laku | Produk yang terjual minimal sekali pada periode, urut terendah (backend sudah memakai `nilai > 0`) |
 | Pemasok tak dikenal | `supplier_id = 0`. Dipisah dari peringkat (baris khusus putus-putus, abu), tidak dihitung di "Total Pemasok" |
 | Retur | Nilai dari `nilai_retur`; hanya terkait penjualan lewat produk |
-| Grafik bulanan | 12 bulan terakhir yang punya data, bulan kosong diisi 0. Retur 2020 tidak boleh menarik sumbu |
+| Grafik retur | Pilihan selain Semua menampilkan 12 bulan terakhir; Semua menampilkan total per tahun dari tahun pertama sampai terakhir di dataset |
 | Top N | 5 di layar utama |
 | Donut kelompok | 4 kelompok teratas + "Lainnya" |
 
@@ -160,10 +160,10 @@ Semua perubahan di `backend/reports.py` (dan `backend/main.py`). **Jangan** meny
      "retur": {"awal": "YYYY-MM-DD", "akhir": "YYYY-MM-DD"},
      "stok_snapshot": "YYYY-MM-DD" }
    ```
-2. **penjualan:** tambah `sebelumnya: {omzet, transaksi}` untuk rentang pembanding (`awal_pembanding`, `akhir_pembanding` sebagai query tambahan, dihitung frontend dari `lib/periode.js`), dan `tren12`: 12 bulan terakhir **tanpa** filter tanggal (tetap menghormati `status`).
+2. **penjualan:** tambah `sebelumnya: {omzet, transaksi}` untuk rentang pembanding (`awal_pembanding`, `akhir_pembanding` sebagai query tambahan, dihitung frontend dari `lib/periode.js`), `tren12`: 12 bulan terakhir **tanpa** filter tanggal, serta `tren`: agregat bulanan seluruh rentang data (tren tetap menghormati filter status, pemasok, dan produk).
 3. **produk:** terima `awal`, `akhir`, `status`; terapkan pada `fact_penjualan` (sekarang semua periode).
 4. **supplier:** terima `awal`, `akhir` untuk bagian retur; tambah `unit` pada `retur[]`; tambah `tak_dikenal` (boolean, `supplier_id = 0`) pada `produk[]` dan `retur[]`.
-5. **retur:** tambah `unit` pada `tren[]`; tambah `dokumen` (`COUNT(DISTINCT nomor_retur)`); tambah `per_produk: [{nama, barcode, supplier, unit, nilai}]` dan `per_supplier: [{nama, tak_dikenal, unit, nilai}]`; `tren` untuk grafik 12 bulan tidak mengikuti `awal`/`akhir` (tetap mengikuti `supplier`).
+5. **retur:** tambah `unit` pada `tren[]`; tambah `dokumen` (`COUNT(DISTINCT nomor_retur)`); tambah `per_produk: [{nama, barcode, supplier, unit, nilai}]` dan `per_supplier: [{nama, tak_dikenal, unit, nilai}]`; `tren` untuk grafik 12 bulan dan `tren_semua` untuk total tahunan tidak mengikuti `awal`/`akhir` (keduanya tetap mengikuti `supplier` dan `produk`).
 6. **persediaan:** tidak ada perubahan wajib. Klasifikasi Menipis/Aman dilakukan di frontend dari `CONFIG`.
 
 Aturan teknis: query berparameter, tetap dalam transaksi `READ ONLY` (`dashboard_report`), kembalikan tanggal sebagai ISO `YYYY-MM-DD`.
@@ -209,7 +209,7 @@ Semua halaman: desktop 1440 px, grid 12 kolom, margin 24, gutter 16; tablet (102
 - Judul "Ringkasan Penjualan"; subjudul "Pantau penjualan toko Anda dengan mudah".
 - Kartu besar **Total Penjualan** (angka Rupiah penuh, tanpa desimal) dengan delta "dibanding periode sebelumnya", dan pintasan "Lihat Produk Terlaris" (→ `/produk`) serta "Cek Stok Menipis" (→ `/persediaan`).
 - Kartu **Naik atau Turun** (persen + panah + kata "naik"/"turun") dan kartu **Jumlah Penjualan** (struk).
-- Kalimat penjelasan, mis. "Penjualan Oktober naik 8% dibanding September.", lalu **bar chart 12 bulan** (`tren12`); batang bulan terakhir oranye solid dengan label nilai; sumbu Y dalam "juta".
+- Kalimat penjelasan, mis. "Penjualan Oktober naik 8% dibanding September.", lalu grafik garis perkembangan penjualan. Pilihan **Semua** menampilkan total per tahun dari tahun pertama sampai tahun terakhir pada dataset (`tren`); sumbu X hanya menampilkan tahun. Periode lain menampilkan 12 bulan terakhir (`tren12`). Tahun tanpa penjualan diisi 0 dan nilai memakai label; sumbu Y dalam "juta".
 - Pilihan status di "Filter lainnya": Semua, Open, atau Close.
 
 ### 7.2 Produk (`/produk`)
@@ -233,7 +233,7 @@ Semua halaman: desktop 1440 px, grid 12 kolom, margin 24, gutter 16; tablet (102
 - 2 KPI: **Jumlah Barang Dikembalikan** (unit) dan **Nilai Barang Dikembalikan** (Rp), dengan keterangan "dari N dokumen retur".
 - Tombol periode: **Semua** (tanggal retur paling awal–terakhir) · **Bulan ini** (default) · **3 bulan** · **Tahun ini**. Tetap tampil pada state kosong agar periode lain bisa dipilih.
 - **Warna delta dibalik**: naik = merah, turun = hijau, selalu dengan panah dan kata.
-- **Perkembangan Setiap Bulan**: toggle "Jumlah Barang" / "Nilai (Rp)", bar chart 12 bulan, batang tertinggi oranye dengan label. Grafik **mengabaikan** tombol periode (beri catatan kecil "Grafik selalu menampilkan 12 bulan").
+- **Perkembangan Setiap Bulan**: toggle "Jumlah Barang" / "Nilai (Rp)". Periode selain Semua menampilkan bar chart 12 bulan; Semua menampilkan total tahunan dari tahun pertama sampai tahun terakhir data retur, dengan sumbu X berisi tahun saja. Batang tertinggi oranye dengan label.
 - **Paling Banyak Dikembalikan**: tab "Per Produk" (nama pemasok di baris bawah) / "Per Pemasok"; Top 5 + baris khusus "Tidak diketahui". Filter pemasok di "Filter lainnya".
 
 ### Istilah antarmuka
@@ -325,9 +325,10 @@ peringkat, tombol periode hanya pada kartu retur, dan /pemasok/daftar.
 ```
 Lampirkan frame Figma halaman Retur. Baca bagian 5 (perubahan nomor 5) dan 7.5.
 Backend: tambahkan unit di tren, dokumen, per_produk, per_supplier, dan tren
-12 bulan yang tidak mengikuti awal/akhir. Frontend: /retur dengan delta berwarna
-terbalik (naik = merah) + panah + kata, toggle Jumlah/Nilai, tab Per Produk/Per
-Pemasok, dan /retur/daftar. Pastikan retur tahun 2020 tidak menarik sumbu grafik.
+12 bulan serta tren tahunan yang tidak mengikuti awal/akhir. Frontend: /retur
+dengan delta berwarna terbalik (naik = merah) + panah + kata, toggle
+Jumlah/Nilai, tab Per Produk/Per Pemasok, dan /retur/daftar. Retur tahun 2020
+tidak menarik sumbu grafik 12 bulan; grafik Semua memakai rentang semua tahun.
 ```
 
 ### Tahap 8: Filter produk dan pemasok (kebutuhan M2 item 16)

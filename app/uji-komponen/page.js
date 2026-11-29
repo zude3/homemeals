@@ -17,12 +17,12 @@ export default function UjiKomponenPage() {
   return <main className="workspace">
     <PageHeader title="Uji Komponen" description="Pratinjau fondasi desain dan komponen yang dapat dipakai ulang.">
       <PeriodButtons value={period} onChange={setPeriod} />
+      <FilterPanel
+        openLabel="Filter lainnya"
+        productOptions={[{ value: 'nugget', label: 'Nugget ayam 500 g' }]}
+        supplierOptions={[{ value: '1', label: 'Pemasok contoh' }]}
+      />
     </PageHeader>
-    <FilterPanel
-      openLabel="Filter lainnya"
-      productOptions={[{ value: 'nugget', label: 'Nugget ayam 500 g' }]}
-      supplierOptions={[{ value: '1', label: 'Pemasok contoh' }]}
-    />
     <div className="kpi-grid">
       <KpiCard title="Total Penjualan" value="Rp 143.624.000" note="+8% dibanding bulan lalu" />
       <KpiCard title="Jumlah Penjualan" value="1.248" note="Struk transaksi bulan ini" />

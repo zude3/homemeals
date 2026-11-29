@@ -2,8 +2,9 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import PageHeader from '../../components/PageHeader';
+import PeriodButtons from '../../components/PeriodButtons';
 import DataTable from '../../components/DataTable';
 import EmptyState from '../../components/EmptyState';
 import { request } from '../../lib/api';
@@ -13,6 +14,7 @@ import { hitungPembanding, hitungSemua } from '../../lib/periode';
 import { getTransactionStatus } from '../../lib/transaction-status';
 
 function PeringkatContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const periodKey = ['month', 'quarter', 'year', 'all'].includes(searchParams.get('periode')) ? searchParams.get('periode') : 'month';
   const statusValue = getTransactionStatus(searchParams);
@@ -52,10 +54,20 @@ function PeringkatContent() {
     return () => { active = false; };
   }, [meta, periodKey, statusValue, supplierValue, productValue]);
 
+  const updateUrl = (changes) => {
+    const params = new URLSearchParams(searchParams.toString());
+    Object.entries(changes).forEach(([key, value]) => {
+      if (value == null || value === '') params.delete(key);
+      else params.set(key, String(value));
+    });
+    router.replace(`/produk/peringkat${params.size ? `?${params}` : ''}`);
+  };
+
   const rows = tab === 'terlaris' ? (data?.terlaris || []) : (data?.terendah || []);
 
   return <main className="workspace">
     <PageHeader title="Peringkat Produk" description="Daftar lengkap produk berdasarkan jumlah terjual.">
+      <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key })} />
       <Link className="secondary" href={`/produk${searchParams.size ? `?${searchParams}` : ''}`}>Kembali</Link>
     </PageHeader>
     {error ? <div className="error" role="alert">{COPY.loadErrorTitle}: {error}</div>

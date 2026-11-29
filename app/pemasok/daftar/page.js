@@ -4,18 +4,24 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import PageHeader from '../../components/PageHeader';
+import PeriodButtons from '../../components/PeriodButtons';
 import DataTable from '../../components/DataTable';
 import EmptyState from '../../components/EmptyState';
 import { request } from '../../lib/api';
 import { COPY } from '../../lib/copy';
 import { quantity } from '../../lib/format';
+import { hitungPembanding, hitungSemua } from '../../lib/periode';
 
 const PAGE_SIZE = 5;
+const PERIOD_KEYS = { month: 'bulan-ini', quarter: '3-bulan', year: 'tahun-ini' };
 
 function DaftarPemasokContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const periodKey = ['month', 'quarter', 'year'].includes(searchParams.get('periode')) ? searchParams.get('periode') : 'month';
+  const periodKey = ['month', 'quarter', 'year', 'all'].includes(searchParams.get('periode')) ? searchParams.get('periode') : 'month';
+  const supplierValue = searchParams.get('pemasok') || searchParams.get('supplier') || '';
+  const productValue = searchParams.get('produk') || '';
+  const [meta, setMeta] = useState(null);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -24,14 +30,48 @@ function DaftarPemasokContent() {
 
   useEffect(() => {
     let active = true;
+    request('/dashboard/meta').then(
+      (value) => { if (active) setMeta(value); },
+      (failure) => { if (active) setError(failure.message); },
+    );
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!meta) return;
+    let active = true;
     setLoading(true);
     setError('');
-    request(`/dashboard/supplier${searchParams.size ? `?${searchParams}` : ''}`).then(
+    const lastDate = meta.retur?.akhir || meta.penjualan?.akhir;
+    const period = periodKey === 'all'
+      ? meta.retur?.awal && meta.retur?.akhir
+        ? hitungSemua(meta.retur.awal, meta.retur.akhir)
+        : null
+      : lastDate
+        ? hitungPembanding(lastDate, PERIOD_KEYS[periodKey])
+        : null;
+    const params = new URLSearchParams();
+    if (period) {
+      params.set('awal', period.awal);
+      params.set('akhir', period.akhir);
+    }
+    if (supplierValue) params.set('supplier', supplierValue);
+    if (productValue) params.set('produk', productValue);
+    request(`/dashboard/supplier${params.size ? `?${params}` : ''}`).then(
       (value) => { if (active) { setData(value); setLoading(false); } },
       (failure) => { if (active) { setError(failure.message); setLoading(false); } },
     );
     return () => { active = false; };
-  }, [searchParams]);
+  }, [meta, periodKey, supplierValue, productValue]);
+
+  const updateUrl = (changes) => {
+    const params = new URLSearchParams(searchParams.toString());
+    Object.entries(changes).forEach(([key, value]) => {
+      if (value == null || value === '') params.delete(key);
+      else params.set(key, String(value));
+    });
+    router.replace(`/pemasok/daftar${params.size ? `?${params}` : ''}`);
+  };
 
   const rows = useMemo(() => {
     const products = new Map();
@@ -60,22 +100,25 @@ function DaftarPemasokContent() {
     { key: 'produk', label: 'Jumlah Produk', format: (value) => `${quantity(value)} produk` },
     { key: 'unit', label: 'Barang Dikembalikan', format: (value) => `${quantity(value)} unit` },
   ];
+  const pageHeader = <PageHeader title="Daftar Lengkap Pemasok" description="Lihat jumlah produk dan barang dikembalikan.">
+    <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key })} />
+  </PageHeader>;
 
   if (error) return <main className="workspace">
-    <PageHeader title="Daftar Lengkap Pemasok" description="Lihat jumlah produk dan barang dikembalikan." />
+    {pageHeader}
     <div className="error" role="alert">{COPY.loadErrorTitle}: {error}</div>
   </main>;
   if (loading) return <main className="workspace">
-    <PageHeader title="Daftar Lengkap Pemasok" description="Lihat jumlah produk dan barang dikembalikan." />
+    {pageHeader}
     <p className="muted" role="status">{COPY.loading}</p>
   </main>;
   if (!rows.length) return <main className="workspace">
-    <PageHeader title="Daftar Lengkap Pemasok" description="Lihat jumlah produk dan barang dikembalikan." />
+    {pageHeader}
     <EmptyState title="Belum ada data untuk periode ini" />
   </main>;
 
   return <main className="workspace">
-    <PageHeader title="Daftar Lengkap Pemasok" description="Lihat jumlah produk dan barang dikembalikan." />
+    {pageHeader}
     <label className="stock-search">
       <span>Cari nama pemasok</span>
       <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Cari nama pemasok..." />
