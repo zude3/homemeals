@@ -371,6 +371,18 @@ def returns(cursor, filters):
         FROM bulan LEFT JOIN bulanan USING (bulan)
         ORDER BY bulan
     """, filters)
+    trend_all = rows(cursor, """
+        SELECT date_trunc('year', w.tanggal)::date AS tahun,
+               sum(f.jumlah_retur) AS unit,
+               sum(f.nilai_retur) AS nilai
+        FROM dw.fact_retur f JOIN dw.dim_waktu w USING (waktu_id)
+        JOIN dw.dim_supplier s USING (supplier_id)
+        JOIN dw.dim_produk p USING (produk_id)
+        WHERE (%(supplier)s::text IS NULL OR s.nama_supplier = %(supplier)s)
+          AND (%(produk)s::text IS NULL OR p.barcode = %(produk)s)
+        GROUP BY 1
+        ORDER BY 1
+    """, filters)
     per_produk = rows(cursor, """
         SELECT p.nama_produk AS nama, p.barcode,
                coalesce(nullif(btrim(s.nama_supplier), ''), 'Tidak diketahui') AS supplier,
@@ -411,6 +423,7 @@ def returns(cursor, filters):
         "total": total,
         "sebelumnya": previous,
         "tren": trend,
+        "tren_semua": trend_all,
         "per_produk": per_produk,
         "per_supplier": per_supplier,
         "supplier": [r["nama"] for r in options],

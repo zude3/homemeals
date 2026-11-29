@@ -107,11 +107,34 @@ function PenjualanContent() {
     router.replace(`/penjualan${params.size ? `?${params}` : ''}`);
   };
 
-  const chartRows = useMemo(() => (data?.tren12 || []).map((row) => ({
-    bulan: row.bulan,
-    label: monthLabel(row.bulan),
-    omzet: Number(row.omzet || 0),
-  })), [data]);
+  const chartRows = useMemo(() => {
+    const trend = periodKey === 'all' ? data?.tren || [] : data?.tren12 || [];
+    if (periodKey !== 'all' || !meta?.penjualan?.awal || !meta?.penjualan?.akhir) {
+      return trend.map((row) => ({
+        bulan: row.bulan,
+        label: monthLabel(row.bulan),
+        omzet: Number(row.omzet || 0),
+      }));
+    }
+
+    const omzetByYear = new Map();
+    trend.forEach((row) => {
+      const year = String(row.bulan).slice(0, 4);
+      omzetByYear.set(year, (omzetByYear.get(year) || 0) + Number(row.omzet || 0));
+    });
+    const startYear = Number(meta.penjualan.awal.slice(0, 4));
+    const endYear = Number(meta.penjualan.akhir.slice(0, 4));
+    const rows = [];
+    for (let year = startYear; year <= endYear; year += 1) {
+      const tahun = String(year);
+      rows.push({
+        bulan: `${tahun}-01-01`,
+        label: tahun,
+        omzet: omzetByYear.get(tahun) || 0,
+      });
+    }
+    return rows;
+  }, [data, meta, periodKey]);
 
   const periodLabel = periodKey === 'all' ? 'semua periode'
     : periodKey === 'month' ? 'bulan ini'
@@ -197,11 +220,11 @@ function PenjualanContent() {
       </div>
       {chartRows.length === 0 || !chartRows.some((row) => row.omzet > 0)
         ? <EmptyState title="Belum ada data untuk periode ini" />
-        : <div className="sales-chart" role="img" aria-label={`Perkembangan penjualan 12 bulan. Bulan terakhir ${lastChartRow?.label}: ${currencyWhole(lastChartRow?.omzet || 0)}`}>
+        : <div className="sales-chart" role="img" aria-label={`Perkembangan penjualan ${periodKey === 'all' ? 'semua periode' : '12 bulan'}. ${periodKey === 'all' ? 'Tahun' : 'Bulan'} terakhir ${lastChartRow?.label}: ${currencyWhole(lastChartRow?.omzet || 0)}`}>
           <ResponsiveContainer width="100%" height={320} minWidth={0}>
             <LineChart data={chartRows} margin={{ top: 34, right: 12, bottom: 8, left: 4 }} accessibilityLayer>
               <CartesianGrid stroke="var(--border)" vertical={false} />
-              <XAxis dataKey="label" axisLine={false} tickLine={false} tickMargin={12} />
+              <XAxis dataKey="label" axisLine={false} tickLine={false} tickMargin={12} interval={periodKey === 'all' ? 'preserveStartEnd' : 'preserveEnd'} />
               <YAxis
                 axisLine={false}
                 tickLine={false}
