@@ -126,18 +126,31 @@ function PersediaanContent() {
 
   const snapshotLabel = data?.snapshot ? date.format(new Date(`${data.snapshot}T00:00:00Z`)) : null;
   const minusCount = summary.find((row) => row.name === 'Stok minus')?.count || 0;
+  const pageHeader = <PageHeader title="Persediaan" description="Pantau stok dan produk yang jarang laku.">
+    <FilterPanel
+      open={filterOpen}
+      onOpenChange={setFilterOpen}
+      productOptions={meta?.produk || []}
+      supplierOptions={meta?.pemasok || []}
+      productValue={productValue}
+      supplierValue={supplierValue}
+      supplierNote="Filter pemasok memakai hubungan pemasok pada data persediaan."
+      onApply={(form) => { updateUrl({ produk: form.get('produk') || '', pemasok: form.get('pemasok') || '' }); setFilterOpen(false); }}
+      onReset={() => updateUrl({ produk: '', pemasok: '' })}
+    />
+  </PageHeader>;
 
   if (error) return <main className="workspace">
-    <PageHeader title="Persediaan" description="Pantau stok dan produk yang jarang laku." />
+    {pageHeader}
     <div className="error" role="alert">{COPY.loadErrorTitle}: {error}</div>
     <button type="button" className="primary" onClick={() => setRevision((value) => value + 1)}>{COPY.retryAction}</button>
   </main>;
   if (loading) return <main className="workspace">
-    <PageHeader title="Persediaan" description="Pantau stok dan produk yang jarang laku." />
+    {pageHeader}
     <p className="muted" role="status">{COPY.loading}</p>
   </main>;
   if (!data?.stok?.length) return <main className="workspace">
-    <PageHeader title="Persediaan" description="Pantau stok dan produk yang jarang laku." />
+    {pageHeader}
     <EmptyState title="Belum ada data persediaan" />
   </main>;
 
@@ -151,18 +164,7 @@ function PersediaanContent() {
   ];
 
   return <main className="workspace">
-    <PageHeader title="Persediaan" description="Pantau stok dan produk yang jarang laku." />
-    <FilterPanel
-      open={filterOpen}
-      onOpenChange={setFilterOpen}
-      productOptions={meta?.produk || []}
-      supplierOptions={meta?.pemasok || []}
-      productValue={productValue}
-      supplierValue={supplierValue}
-      supplierNote="Filter pemasok memakai hubungan pemasok pada data persediaan."
-      onApply={(form) => { updateUrl({ produk: form.get('produk') || '', pemasok: form.get('pemasok') || '' }); setFilterOpen(false); }}
-      onReset={() => updateUrl({ produk: '', pemasok: '' })}
-    />
+    {pageHeader}
     {snapshotLabel && <div className="snapshot-chip" aria-label={`Kondisi stok per ${snapshotLabel}`}>
       Kondisi stok per {snapshotLabel}
     </div>}

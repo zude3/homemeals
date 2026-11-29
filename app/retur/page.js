@@ -107,20 +107,32 @@ function ReturContent() {
   const chartKey = metric === 'unit' ? 'unit' : 'nilai';
   const chartMax = Math.max(0, ...chartRows.map((row) => Number(row[chartKey] || 0)));
   const highestMonth = chartRows.find((row) => Number(row[chartKey]) === chartMax);
+  const pageHeader = <PageHeader title="Barang Dikembalikan" description="Pantau tren dan nilai barang dikembalikan.">
+    <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key })} />
+    <FilterPanel
+      open={filterOpen}
+      onOpenChange={setFilterOpen}
+      supplierOptions={(data?.supplier || []).map((name) => ({ value: name, label: name }))}
+      productOptions={(meta?.produk || [])}
+      productValue={product}
+      supplierValue={supplier}
+      supplierNote="Filter pemasok memakai data pemasok pada barang dikembalikan."
+      onApply={(form) => { updateUrl({ pemasok: form.get('pemasok') || '', produk: form.get('produk') || '' }); setFilterOpen(false); }}
+      onReset={() => updateUrl({ periode: 'month', pemasok: '', produk: '' })}
+    />
+  </PageHeader>;
 
   if (error) return <main className="workspace">
-    <PageHeader title="Barang Dikembalikan" description="Pantau tren dan nilai barang dikembalikan." />
+    {pageHeader}
     <div className="error" role="alert">{COPY.loadErrorTitle}: {error}</div>
     <button type="button" className="primary" onClick={() => setRevision((value) => value + 1)}>{COPY.retryAction}</button>
   </main>;
   if (loading) return <main className="workspace">
-    <PageHeader title="Barang Dikembalikan" description="Pantau tren dan nilai barang dikembalikan." />
+    {pageHeader}
     <p className="muted" role="status">{COPY.loading}</p>
   </main>;
   if (!unit && !value) return <main className="workspace">
-    <PageHeader title="Barang Dikembalikan" description="Pantau tren dan nilai barang dikembalikan.">
-      <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key })} />
-    </PageHeader>
+    {pageHeader}
     <EmptyState title="Belum ada barang dikembalikan pada periode ini" description="Pilih periode lain atau kembali ke bulan ini." />
     <button type="button" className="primary" onClick={() => updateUrl({ periode: 'month', pemasok: '' })}>{COPY.emptyAction}</button>
   </main>;
@@ -137,21 +149,7 @@ function ReturContent() {
   };
 
   return <main className="workspace">
-    <PageHeader title="Barang Dikembalikan" description="Pantau tren dan nilai barang dikembalikan.">
-      <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key })} />
-    </PageHeader>
-
-    <FilterPanel
-      open={filterOpen}
-      onOpenChange={setFilterOpen}
-      supplierOptions={(data?.supplier || []).map((name) => ({ value: name, label: name }))}
-      productOptions={(meta?.produk || [])}
-      productValue={product}
-      supplierValue={supplier}
-      supplierNote="Filter pemasok memakai data pemasok pada barang dikembalikan."
-      onApply={(form) => { updateUrl({ pemasok: form.get('pemasok') || '', produk: form.get('produk') || '' }); setFilterOpen(false); }}
-      onReset={() => updateUrl({ periode: 'month', pemasok: '', produk: '' })}
-    />
+    {pageHeader}
 
     <div className="kpi-grid return-kpi-grid">
       <section className="kpi-card card">

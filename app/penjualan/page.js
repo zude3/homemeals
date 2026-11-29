@@ -123,10 +123,25 @@ function PenjualanContent() {
   const delta = previous > 0 ? (total - previous) / previous : null;
   const trendDirection = delta == null ? '—' : delta >= 0 ? 'naik' : 'turun';
   const trendValue = delta == null ? '-' : `${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(Math.abs(delta * 100))}%`;
+  const pageHeader = <PageHeader title="Ringkasan Penjualan" description="Pantau penjualan toko Anda dengan mudah.">
+    <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key })} />
+    <FilterPanel
+      open={filterOpen}
+      onOpenChange={setFilterOpen}
+      statusValue={statusValue}
+      productOptions={meta?.produk || []}
+      supplierOptions={meta?.pemasok || []}
+      productValue={productValue}
+      supplierValue={supplierValue}
+      supplierNote="Filter pemasok memakai hubungan pemasok pada data persediaan."
+      onApply={(form) => { updateUrl({ status: form.get('status') || DEFAULT_TRANSACTION_STATUS, open: null, produk: form.get('produk') || '', pemasok: form.get('pemasok') || '' }); setFilterOpen(false); }}
+      onReset={() => updateUrl({ periode: 'month', status: DEFAULT_TRANSACTION_STATUS, open: null, produk: '', pemasok: '' })}
+    />
+  </PageHeader>;
 
   if (metaError || dataError) {
     return <main className="workspace">
-      <PageHeader title="Ringkasan Penjualan" description="Pantau penjualan toko Anda dengan mudah." />
+      {pageHeader}
       <div className="error" role="alert">{COPY.loadErrorTitle}: {metaError || dataError}</div>
       <button type="button" className="primary" onClick={() => { setMetaError(''); setDataError(''); setRevision((value) => value + 1); }}>
         {COPY.retryAction}
@@ -136,14 +151,14 @@ function PenjualanContent() {
 
   if (loading) {
     return <main className="workspace">
-      <PageHeader title="Ringkasan Penjualan" description="Pantau penjualan toko Anda dengan mudah." />
+      {pageHeader}
       <p className="muted" role="status">{COPY.loading}</p>
     </main>;
   }
 
   if (!meta?.penjualan?.akhir || (!total && !chartRows.some((row) => row.omzet > 0))) {
     return <main className="workspace">
-      <PageHeader title="Ringkasan Penjualan" description="Pantau penjualan toko Anda dengan mudah." />
+      {pageHeader}
       <EmptyState title={COPY.emptyPeriodTitle} />
       <button type="button" className="primary" onClick={() => updateUrl({ periode: 'month', status: DEFAULT_TRANSACTION_STATUS, open: null })}>
         {COPY.emptyAction}
@@ -157,22 +172,7 @@ function PenjualanContent() {
     : `Penjualan ${periodLabel} ${trendDirection} ${trendValue} dibanding periode sebelumnya.`;
 
   return <main className="workspace">
-    <PageHeader title="Ringkasan Penjualan" description="Pantau penjualan toko Anda dengan mudah.">
-      <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key })} />
-    </PageHeader>
-
-    <FilterPanel
-      open={filterOpen}
-      onOpenChange={setFilterOpen}
-      statusValue={statusValue}
-      productOptions={meta?.produk || []}
-      supplierOptions={meta?.pemasok || []}
-      productValue={productValue}
-      supplierValue={supplierValue}
-      supplierNote="Filter pemasok memakai hubungan pemasok pada data persediaan."
-      onApply={(form) => { updateUrl({ status: form.get('status') || DEFAULT_TRANSACTION_STATUS, open: null, produk: form.get('produk') || '', pemasok: form.get('pemasok') || '' }); setFilterOpen(false); }}
-      onReset={() => updateUrl({ periode: 'month', status: DEFAULT_TRANSACTION_STATUS, open: null, produk: '', pemasok: '' })}
-    />
+    {pageHeader}
 
     <div className="kpi-grid sales-kpi-grid">
       <KpiCard

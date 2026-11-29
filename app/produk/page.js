@@ -83,26 +83,8 @@ function ProdukContent() {
   const ranking = tab === 'terlaris' ? (data?.terlaris || []) : (data?.terendah || []);
   const topRanking = ranking.slice(0, CONFIG.TOP_N);
   const peak = Math.max(1, ...topRanking.map((row) => Number(row.nilai || 0)));
-
-  if (error) return <main className="workspace">
-    <PageHeader title="Produk" description="Lihat produk paling laku dan kontribusi penjualan." />
-    <div className="error" role="alert">{COPY.loadErrorTitle}: {error}</div>
-    <button type="button" className="primary" onClick={() => { setError(''); setRevision((value) => value + 1); }}>{COPY.retryAction}</button>
-  </main>;
-  if (loading) return <main className="workspace">
-    <PageHeader title="Produk" description="Lihat produk paling laku dan kontribusi penjualan." />
-    <p className="muted" role="status">{COPY.loading}</p>
-  </main>;
-  if (!meta?.penjualan?.akhir || (!topRanking.length && !groups.length)) return <main className="workspace">
-    <PageHeader title="Produk" description="Lihat produk paling laku dan kontribusi penjualan." />
-    <EmptyState title={COPY.emptyPeriodTitle} />
-    <button type="button" className="primary" onClick={() => updateUrl({ periode: 'month', status: DEFAULT_TRANSACTION_STATUS, open: null })}>{COPY.emptyAction}</button>
-  </main>;
-
-  return <main className="workspace">
-    <PageHeader title="Produk" description="Lihat produk paling laku dan kontribusi penjualan.">
-      <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key })} />
-    </PageHeader>
+  const pageHeader = <PageHeader title="Produk" description="Lihat produk paling laku dan kontribusi penjualan.">
+    <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key })} />
     <FilterPanel
       open={filterOpen}
       onOpenChange={setFilterOpen}
@@ -115,6 +97,25 @@ function ProdukContent() {
       onApply={(form) => { updateUrl({ status: form.get('status') || DEFAULT_TRANSACTION_STATUS, open: null, produk: form.get('produk') || '', pemasok: form.get('pemasok') || '' }); setFilterOpen(false); }}
       onReset={() => updateUrl({ periode: 'month', status: DEFAULT_TRANSACTION_STATUS, open: null, produk: '', pemasok: '' })}
     />
+  </PageHeader>;
+
+  if (error) return <main className="workspace">
+    {pageHeader}
+    <div className="error" role="alert">{COPY.loadErrorTitle}: {error}</div>
+    <button type="button" className="primary" onClick={() => { setError(''); setRevision((value) => value + 1); }}>{COPY.retryAction}</button>
+  </main>;
+  if (loading) return <main className="workspace">
+    {pageHeader}
+    <p className="muted" role="status">{COPY.loading}</p>
+  </main>;
+  if (!meta?.penjualan?.akhir || (!topRanking.length && !groups.length)) return <main className="workspace">
+    {pageHeader}
+    <EmptyState title={COPY.emptyPeriodTitle} />
+    <button type="button" className="primary" onClick={() => updateUrl({ periode: 'month', status: DEFAULT_TRANSACTION_STATUS, open: null })}>{COPY.emptyAction}</button>
+  </main>;
+
+  return <main className="workspace">
+    {pageHeader}
 
     <div className="product-grid">
       <ChartCard title="Peringkat Produk" description={tab === 'terlaris' ? 'Produk yang paling banyak terjual pada periode ini.' : 'Produk yang terjual paling sedikit pada periode ini.'}>

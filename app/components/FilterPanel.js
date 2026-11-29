@@ -26,7 +26,14 @@ export default function FilterPanel({
 
   return <section className="filter-panel">
     <button type="button" className="filter-button" aria-expanded={expanded} aria-controls={id} onClick={toggle}>
-      <span aria-hidden="true">☷</span> {openLabel}
+      <svg className="filter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+        <path d="M4 6h16M4 12h16M4 18h16" />
+        <path d="M8 4v4M15 10v4M10 16v4" />
+      </svg>
+      <span>{openLabel}</span>
+      <svg className="filter-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="m6 9 6 6 6-6" />
+      </svg>
     </button>
     {expanded && <form id={id} className="filter-panel-body" onSubmit={(event) => { event.preventDefault(); onApply?.(new FormData(event.currentTarget)); }}>
       {productOptions.length > 0 && <label>Produk<select name="produk" defaultValue={productValue}><option value="">Semua produk</option>{productOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>}

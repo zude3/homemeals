@@ -13,7 +13,7 @@ import { request } from '../lib/api';
 import { CONFIG } from '../lib/config';
 import { COPY } from '../lib/copy';
 import { currency, date, number, quantity } from '../lib/format';
-import { hitungPembanding } from '../lib/periode';
+import { hitungPembanding, hitungSemua } from '../lib/periode';
 
 const PERIOD_KEYS = { month: 'bulan-ini', quarter: '3-bulan', year: 'tahun-ini' };
 const PAGE_SIZE = 5;
@@ -21,7 +21,7 @@ const PAGE_SIZE = 5;
 function PemasokContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const periodKey = ['month', 'quarter', 'year'].includes(searchParams.get('periode')) ? searchParams.get('periode') : 'month';
+  const periodKey = ['month', 'quarter', 'year', 'all'].includes(searchParams.get('periode')) ? searchParams.get('periode') : 'month';
   const supplierValue = searchParams.get('pemasok') || '';
   const productValue = searchParams.get('produk') || '';
   const [meta, setMeta] = useState(null);
@@ -47,8 +47,16 @@ function PemasokContent() {
     }
     let active = true;
     const lastDate = meta.retur?.akhir || meta.penjualan?.akhir;
-    const period = hitungPembanding(lastDate, PERIOD_KEYS[periodKey]);
-    const params = new URLSearchParams({ awal: period.awal, akhir: period.akhir });
+    const period = periodKey === 'all'
+      ? meta.retur?.awal && meta.retur?.akhir
+        ? hitungSemua(meta.retur.awal, meta.retur.akhir)
+        : null
+      : hitungPembanding(lastDate, PERIOD_KEYS[periodKey]);
+    const params = new URLSearchParams();
+    if (period) {
+      params.set('awal', period.awal);
+      params.set('akhir', period.akhir);
+    }
     if (supplierValue) params.set('supplier', supplierValue);
     if (productValue) params.set('produk', productValue);
     setLoading(true);
@@ -77,35 +85,7 @@ function PemasokContent() {
     .slice(0, CONFIG.TOP_N), [data]);
   const unknownReturns = Number(data?.tak_dikenal?.retur || 0);
   const snapshotLabel = data?.snapshot ? date.format(new Date(`${data.snapshot}T00:00:00Z`)) : null;
-
-  if (error) return <main className="workspace">
-    <PageHeader title="Ringkasan Pemasok" description="Lihat siapa saja pemasok barang Anda." />
-    <div className="error" role="alert">{COPY.loadErrorTitle}: {error}</div>
-    <button type="button" className="primary" onClick={() => setRevision((value) => value + 1)}>{COPY.retryAction}</button>
-  </main>;
-  if (loading) return <main className="workspace">
-    <PageHeader title="Ringkasan Pemasok" description="Lihat siapa saja pemasok barang Anda." />
-    <p className="muted" role="status">{COPY.loading}</p>
-  </main>;
-
-  const productPeak = Math.max(1, ...knownProducts.map((row) => Number(row.nilai || 0)));
-  const returnPeak = Math.max(1, ...knownReturns.map((row) => Number(row.nilai || 0)));
-  const periodLabel = periodKey === 'month' ? 'Bulan ini' : periodKey === 'quarter' ? '3 bulan' : 'Tahun ini';
-
-  return <main className="workspace">
-    <PageHeader title="Ringkasan Pemasok" description="Lihat siapa saja pemasok barang Anda." />
-
-    <div className="kpi-grid supplier-kpi-grid">
-      <section className="kpi-card">
-        <h2>🛻 Total Pemasok</h2>
-        <strong>{quantity(data?.total?.supplier)}</strong>
-        <p>Pemasok tercatat di toko</p>
-      </section>
-      <InfoBox title="Catatan Data Pemasok">
-        {quantity(unknownProducts)} produk belum punya data pemasok, dan {quantity(unknownReturns)} data barang dikembalikan belum jelas pemasoknya. Data itu ditampilkan sebagai "Tidak diketahui".
-      </InfoBox>
-    </div>
-
+  const pageHeader = <PageHeader title="Ringkasan Pemasok" description="Lihat siapa saja pemasok barang Anda.">
     <FilterPanel
       open={filterOpen}
       onOpenChange={setFilterOpen}
@@ -120,6 +100,35 @@ function PemasokContent() {
       }}
       onReset={() => updateUrl({ periode: 'month', pemasok: '', produk: '' })}
     />
+  </PageHeader>;
+
+  if (error) return <main className="workspace">
+    {pageHeader}
+    <div className="error" role="alert">{COPY.loadErrorTitle}: {error}</div>
+    <button type="button" className="primary" onClick={() => setRevision((value) => value + 1)}>{COPY.retryAction}</button>
+  </main>;
+  if (loading) return <main className="workspace">
+    {pageHeader}
+    <p className="muted" role="status">{COPY.loading}</p>
+  </main>;
+
+  const productPeak = Math.max(1, ...knownProducts.map((row) => Number(row.nilai || 0)));
+  const returnPeak = Math.max(1, ...knownReturns.map((row) => Number(row.nilai || 0)));
+  const periodLabel = periodKey === 'all' ? 'Semua periode' : periodKey === 'month' ? 'Bulan ini' : periodKey === 'quarter' ? '3 bulan' : 'Tahun ini';
+
+  return <main className="workspace">
+    {pageHeader}
+
+    <div className="kpi-grid supplier-kpi-grid">
+      <section className="kpi-card">
+        <h2>Total Pemasok</h2>
+        <strong>{quantity(data?.total?.supplier)}</strong>
+        <p>Pemasok tercatat di toko</p>
+      </section>
+      <InfoBox title="Catatan Data Pemasok">
+        {quantity(unknownProducts)} produk belum punya data pemasok, dan {quantity(unknownReturns)} data barang dikembalikan belum jelas pemasoknya. Data itu ditampilkan sebagai "Tidak diketahui".
+      </InfoBox>
+    </div>
 
     <div className="supplier-grid">
       <ChartCard title="Jumlah Produk per Pemasok" description={snapshotLabel ? `Kondisi saat ini · ${snapshotLabel}` : 'Kondisi saat ini'}>
@@ -145,7 +154,7 @@ function PemasokContent() {
           : `Ringkasan barang dikembalikan untuk ${periodLabel.toLowerCase()}.`
       }>
         <div className="supplier-chart-period">
-          <PeriodButtons value={periodKey} onChange={(key) => updateUrl({ periode: key })} />
+          <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key })} />
         </div>
         {knownReturns.length ? <div className="ranked-list supplier-ranked-list">
           {knownReturns.map((row, index) => <div className="ranked-row" key={row.nama || index}>
