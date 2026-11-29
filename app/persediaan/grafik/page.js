@@ -10,6 +10,7 @@ import {
   ResponsiveContainer,
   Scatter,
   ScatterChart,
+  Tooltip,
   XAxis,
   YAxis,
   ZAxis,
@@ -111,6 +112,9 @@ function GrafikPersediaanContent() {
               label={{ value: 'Stok', angle: -90, position: 'insideLeft' }}
             />
             <ZAxis range={[120, 120]} />
+            <Tooltip content={({ active, payload }) => active && payload?.[0] ? <div className="scatter-tooltip">
+              <strong>{payload[0].payload.nama}</strong>
+            </div> : null} />
             <ReferenceArea
               x1={0}
               x2={chart.soldMedian}

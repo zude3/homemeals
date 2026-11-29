@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import TextSizeToggle from './TextSizeToggle';
 
 const items = [
   ['penjualan', 'Penjualan', '▥'],
@@ -27,7 +26,6 @@ export default function TopNav() {
           })}
         </nav>
         <Link className="update-link" href="/impor">Perbarui Data</Link>
-        <TextSizeToggle />
       </div>
     </header>
   );

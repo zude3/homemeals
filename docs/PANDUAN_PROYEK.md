@@ -43,7 +43,7 @@ Dashboard saat ini satu halaman bertab tanpa URL, bergaya hijau tua dengan sideb
 ### Target struktur (tetap JavaScript)
 ```
 app/
-├─ layout.js                  # font, TopNav, TextSizeToggle, footer data
+├─ layout.js                  # font, TopNav, footer data
 ├─ globals.css                # token + gaya dasar (menggantikan style.css)
 ├─ page.js                    # redirect ke /penjualan
 ├─ penjualan/page.js
@@ -56,7 +56,7 @@ app/
 ├─ components/
 │  ├─ TopNav.js  PageHeader.js  KpiCard.js  ChartCard.js  PeriodButtons.js
 │  ├─ FilterPanel.js  RankedList.js  StatusBadge.js  DataTable.js
-│  ├─ InfoBox.js  EmptyState.js  TextSizeToggle.js
+│  ├─ InfoBox.js  EmptyState.js
 │  └─ charts/ BarMonthly.js  Donut.js  Scatter.js
 └─ lib/ api.js  format.js  periode.js  config.js  copy.js
 ```
@@ -185,7 +185,7 @@ Isi `app/globals.css` (ganti seluruh gaya hijau lama):
   --ok:#2E7D32; --warn:#B7791F; --zero:#5E5852; --danger:#C62828;
   --info-bg:#FBF1DC; --info-border:#E9D3A3; --muted-bar:#8A8480;
   --radius-card:24px; --radius-pill:999px;
-  --font-base:18px;        /* diubah oleh toggle A / A+ / A++ */
+  --font-base:16px;        /* ukuran dasar teks; ubah token ini untuk menyesuaikan */
 }
 html{font-size:var(--font-base)}
 body{background:var(--bg-page);color:var(--text)}
@@ -263,7 +263,7 @@ Kerjakan HANYA fondasi tampilan, jangan ubah backend:
    (gaya sidebar hijau tidak dipakai lagi).
 2. Buat app/lib/{api,format,periode,config,copy}.js. Pindahkan request, useRead,
    dan format angka dari app/ui.js. Isi config.js sesuai bagian 4.
-3. Buat komponen di app/components/: TopNav, TextSizeToggle, PageHeader,
+3. Buat komponen di app/components/: TopNav, PageHeader,
    KpiCard, ChartCard, PeriodButtons, FilterPanel, StatusBadge, RankedList,
    DataTable, InfoBox, EmptyState.
 4. Buat rute /penjualan, /produk, /persediaan, /pemasok, /retur dengan layout
@@ -344,7 +344,7 @@ Audit aplikasi untuk komputer lambat (RAM 4 GB, HDD): ukuran bundle per halaman,
 dependensi berat, dan re-render. Usulkan (jangan langsung terapkan) penggantian
 Recharts dengan SVG sederhana untuk bar bulanan, donut, dan scatter. Periksa
 aksesibilitas: teks >= 16px, area klik >= 48px, status = warna + ikon + teks,
-navigasi keyboard, indikator fokus, ukuran teks A++ pada lebar 390/1024/1440.
+navigasi keyboard, indikator fokus, serta keterbacaan pada lebar 390/1024/1440.
 Tulis hasilnya sebagai daftar temuan.
 ```
 
@@ -360,11 +360,11 @@ Sebuah halaman selesai jika:
 2. Tampilan cocok dengan frame Figma pada lebar 1440 (dan terbaca di 1024 dan 390).
 3. Angka cocok dengan Power BI pada periode dan status OPEN yang sama (selisih 0), dicatat di `docs/rekonsiliasi.md`.
 4. State loading, kosong, dan galat ada.
-5. Aksesibilitas lolos: teks ≥ 16 px, klik ≥ 48 px, kontras tinggi, status = warna + ikon + teks, bisa dipakai dengan keyboard, ukuran teks A++ tetap rapi.
+5. Aksesibilitas lolos: teks ≥ 16 px, klik ≥ 48 px, kontras tinggi, status = warna + ikon + teks, dan bisa dipakai dengan keyboard.
 6. Tidak ada `#000`, tooltip-only, atau ambang yang ditanam di komponen.
 7. `npm run build` dan `python -m compileall backend` sukses.
 
-**Kasus tepi:** periode tanpa data; bulan pertama (tanpa pembanding); produk tanpa pemasok; stok minus; pemasok "Tidak Diketahui"; bulan retur kosong; retur 2020; nama produk sangat panjang; filter OPEN diganti; ukuran teks A++.
+**Kasus tepi:** periode tanpa data; bulan pertama (tanpa pembanding); produk tanpa pemasok; stok minus; pemasok "Tidak Diketahui"; bulan retur kosong; retur 2020; nama produk sangat panjang; filter OPEN diganti.
 
 **Uji pengguna** (setelah semua halaman jadi), dengan pengguna lanjut usia: (1) "Berapa penjualan bulan ini, naik atau turun?" (2) "Cari produk yang stoknya habis." (3) "Pemasok mana yang paling banyak mengembalikan barang?" Catat titik ragu dan salah klik.
 

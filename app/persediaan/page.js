@@ -192,7 +192,7 @@ function PersediaanContent() {
         </div>
       </ChartCard>
 
-      <ChartCard title="Stok banyak, jarang laku" description="Produk dengan stok tinggi tetapi penjualan rendah." action={
+      <ChartCard title="Stok banyak, penjualan rendah" description="Produk dengan stok tinggi tetapi penjualan rendah." action={
         <Link className="text-button" href={`/persediaan/grafik${searchParams.size ? `?${searchParams}` : ''}`}>Lihat grafik</Link>
       }>
         {slowMoving.length ? <div className="ranked-list">

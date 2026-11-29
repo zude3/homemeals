@@ -72,7 +72,7 @@ Saat ragu, tanyakan, atau tulis `TODO(konfirmasi)` dengan nilai default di `conf
 - Teks minimal **16 px** (isi 18 px, angka KPI 40-48 px tanpa desimal). Area klik minimal **48 px**. Kontras teks utama minimal 7:1.
 - **Status tidak pernah hanya warna**: selalu warna + ikon + teks (✔ Aman, ⚠ Menipis, ○ Habis, ✖ Stok minus).
 - Nilai penting di grafik tampil sebagai **label**, bukan tooltip hover.
-- Toggle ukuran teks **A / A+ / A++**, disimpan di `localStorage` (dibungkus try/catch). Ukuran memakai `rem`.
+- Ukuran teks dasar diatur manual lewat token `--font-base` di `app/globals.css`; tidak ada toggle ukuran teks.
 - Istilah: "Pemasok" (supplier), "Barang dikembalikan" (retur), "Stok banyak, jarang laku" (slow-moving), "Stok minus (perlu dicek)". Jangan menampilkan istilah "KPI".
 - Performa: hindari animasi berat dan dependensi besar; halaman harus terbaca cepat di komputer lambat.
 

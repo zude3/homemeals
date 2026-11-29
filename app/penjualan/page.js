@@ -4,11 +4,10 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  Bar,
-  BarChart,
   CartesianGrid,
-  Cell,
   LabelList,
+  Line,
+  LineChart,
   ResponsiveContainer,
   XAxis,
   YAxis,
@@ -152,7 +151,6 @@ function PenjualanContent() {
     </main>;
   }
 
-  const lastMonth = chartRows.at(-1)?.bulan;
   const lastChartRow = chartRows.at(-1);
   const description = delta == null
     ? `Penjualan ${periodLabel} belum punya pembanding.`
@@ -201,7 +199,7 @@ function PenjualanContent() {
         ? <EmptyState title="Belum ada data untuk periode ini" />
         : <div className="sales-chart" role="img" aria-label={`Perkembangan penjualan 12 bulan. Bulan terakhir ${lastChartRow?.label}: ${currencyWhole(lastChartRow?.omzet || 0)}`}>
           <ResponsiveContainer width="100%" height={320} minWidth={0}>
-            <BarChart data={chartRows} margin={{ top: 34, right: 12, bottom: 8, left: 4 }} accessibilityLayer>
+            <LineChart data={chartRows} margin={{ top: 34, right: 12, bottom: 8, left: 4 }} accessibilityLayer>
               <CartesianGrid stroke="var(--border)" vertical={false} />
               <XAxis dataKey="label" axisLine={false} tickLine={false} tickMargin={12} />
               <YAxis
@@ -210,11 +208,10 @@ function PenjualanContent() {
                 width={72}
                 tickFormatter={(value) => `${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(value / 1000000)} jt`}
               />
-              <Bar dataKey="omzet" radius={[6, 6, 0, 0]} maxBarSize={44} isAnimationActive={false}>
-                {chartRows.map((row) => <Cell key={row.bulan} fill={row.bulan === lastMonth ? 'var(--accent)' : 'var(--track)'} />)}
+              <Line dataKey="omzet" type="monotone" stroke="var(--accent)" strokeWidth={3} dot={{ fill: 'var(--accent)', r: 5 }} isAnimationActive={false}>
                 <LabelList dataKey="omzet" position="top" formatter={(value) => `${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(Number(value) / 1000000)} jt`} />
-              </Bar>
-            </BarChart>
+              </Line>
+            </LineChart>
           </ResponsiveContainer>
         </div>}
     </ChartCard>
