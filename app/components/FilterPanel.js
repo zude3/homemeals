@@ -1,0 +1,46 @@
+'use client';
+
+import { useId, useState } from 'react';
+
+export default function FilterPanel({
+  openLabel = 'Filter lainnya',
+  productOptions = [],
+  supplierOptions = [],
+  productValue = '',
+  supplierValue = '',
+  statusValue,
+  supplierNote = '',
+  open = false,
+  onOpenChange,
+  onApply,
+  onReset,
+}) {
+  const id = useId();
+  const [isOpen, setIsOpen] = useState(open);
+  const expanded = onOpenChange ? open : isOpen;
+
+  function toggle() {
+    if (onOpenChange) onOpenChange(!open);
+    else setIsOpen((value) => !value);
+  }
+
+  return <section className="filter-panel">
+    <button type="button" className="filter-button" aria-expanded={expanded} aria-controls={id} onClick={toggle}>
+      <span aria-hidden="true">☷</span> {openLabel}
+    </button>
+    {expanded && <form id={id} className="filter-panel-body" onSubmit={(event) => { event.preventDefault(); onApply?.(new FormData(event.currentTarget)); }}>
+      {productOptions.length > 0 && <label>Produk<select name="produk" defaultValue={productValue}><option value="">Semua produk</option>{productOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>}
+      {supplierOptions.length > 0 && <label>Pemasok<select name="pemasok" defaultValue={supplierValue}><option value="">Semua pemasok</option>{supplierOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>}
+      {statusValue && <label>Status transaksi<select name="status" defaultValue={statusValue}>
+        <option value="ALL">Semua</option>
+        <option value="OPEN">Open</option>
+        <option value="CLOSED">Close</option>
+      </select></label>}
+      {supplierNote && <p className="filter-note">{supplierNote}</p>}
+      <div className="filter-actions">
+        <button type="button" className="secondary" onClick={onReset}>Atur ulang</button>
+        <button type="submit" className="primary">Terapkan</button>
+      </div>
+    </form>}
+  </section>;
+}

@@ -2,20 +2,15 @@
 
 import { useEffect, useState } from 'react';
 
-export const number = new Intl.NumberFormat('id-ID');
-export const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 2 });
-
 export async function request(path, options = {}) {
   const response = await fetch(`/api${path}`, options);
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(typeof body?.detail === 'string' ? body.detail : 'FastAPI belum dapat dihubungi. Pastikan backend berjalan.');
+  if (!response.ok) {
+    throw new Error(typeof body?.detail === 'string'
+      ? body.detail
+      : 'FastAPI belum dapat dihubungi. Pastikan backend berjalan.');
+  }
   return body;
-}
-
-export function Metrics({ items }) {
-  return <div className="metrics">{items.map(([name, value]) => (
-    <div className="metric" key={name}><span>{name}</span><strong>{value}</strong></div>
-  ))}</div>;
 }
 
 export function useRead(path, enabled, revision = 0) {

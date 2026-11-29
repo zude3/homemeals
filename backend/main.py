@@ -11,9 +11,9 @@ from fastapi import FastAPI, Header, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .database import import_history, sales_dashboard, store_sales
+from .database import database, import_history, sales_dashboard, store_sales
 from .dbf_extract import extract_sales_dbf
-from .reports import dashboard_report
+from .reports import dashboard_meta, dashboard_report
 from .sales import parse_sales
 
 
@@ -82,14 +82,35 @@ def dashboard():
     return sales_dashboard()
 
 
+@app.get("/dashboard/meta")
+def meta():
+    with database() as cursor:
+        cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        return dashboard_meta(cursor)
+
+
 @app.get("/dashboard/{page}")
 def report(
     page: Literal["penjualan", "produk", "persediaan", "supplier", "retur"],
     awal: date | None = None,
     akhir: date | None = None,
+    awal_pembanding: date | None = None,
+    akhir_pembanding: date | None = None,
     status: Literal["OPEN", "CLOSED"] | None = None,
     supplier: str | None = None,
+    produk: str | None = None,
 ):
     if awal and akhir and awal > akhir:
         raise HTTPException(422, "Tanggal awal harus lebih kecil atau sama dengan tanggal akhir.")
-    return dashboard_report(page, awal=awal, akhir=akhir, status=status, supplier=supplier)
+    if awal_pembanding and akhir_pembanding and awal_pembanding > akhir_pembanding:
+        raise HTTPException(422, "Tanggal awal pembanding harus lebih kecil atau sama dengan tanggal akhir pembanding.")
+    return dashboard_report(
+        page,
+        awal=awal,
+        akhir=akhir,
+        awal_pembanding=awal_pembanding,
+        akhir_pembanding=akhir_pembanding,
+        status=status,
+        supplier=supplier,
+        produk=produk,
+    )
