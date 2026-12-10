@@ -13,7 +13,7 @@ import { request } from '../lib/api';
 import { CONFIG } from '../lib/config';
 import { COPY } from '../lib/copy';
 import { quantity, percent } from '../lib/format';
-import { hitungPembanding, hitungSemua } from '../lib/periode';
+import { bulanValid, hitungBulanCustom, hitungPembanding, hitungSemua } from '../lib/periode';
 import { DEFAULT_TRANSACTION_STATUS, getTransactionStatus } from '../lib/transaction-status';
 
 const PERIOD_KEYS = { month: 'bulan-ini', quarter: '3-bulan', year: 'tahun-ini' };
@@ -22,7 +22,11 @@ const COLORS = ['#F26A1B', '#F59E5B', '#FAC9A0', '#8A8480', '#D9D4CF'];
 function ProdukContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const periodKey = ['month', 'quarter', 'year', 'all'].includes(searchParams.get('periode')) ? searchParams.get('periode') : 'month';
+  const requestedPeriod = searchParams.get('periode');
+  const customMonth = searchParams.get('bulan') || '';
+  const periodKey = requestedPeriod === 'custom' && bulanValid(customMonth)
+    ? 'custom'
+    : ['month', 'quarter', 'year', 'all'].includes(requestedPeriod) ? requestedPeriod : 'month';
   const statusValue = getTransactionStatus(searchParams);
   const productValue = searchParams.get('produk') || '';
   const supplierValue = searchParams.get('pemasok') || '';
@@ -51,7 +55,9 @@ function ProdukContent() {
     let active = true;
     const period = periodKey === 'all'
       ? hitungSemua(meta.penjualan.awal, meta.penjualan.akhir)
-      : hitungPembanding(meta.penjualan.akhir, PERIOD_KEYS[periodKey]);
+      : periodKey === 'custom'
+        ? hitungBulanCustom(customMonth)
+        : hitungPembanding(meta.penjualan.akhir, PERIOD_KEYS[periodKey]);
     const params = new URLSearchParams({ awal: period.awal, akhir: period.akhir });
     if (statusValue !== 'ALL') params.set('status', statusValue);
     if (supplierValue) params.set('supplier', supplierValue);
@@ -63,7 +69,7 @@ function ProdukContent() {
       (failure) => { if (active) { setError(failure.message); setLoading(false); } },
     );
     return () => { active = false; };
-  }, [meta, periodKey, statusValue, supplierValue, productValue, revision]);
+  }, [meta, periodKey, customMonth, statusValue, supplierValue, productValue, revision]);
 
   const updateUrl = (changes) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -84,18 +90,30 @@ function ProdukContent() {
   const topRanking = ranking.slice(0, CONFIG.TOP_N);
   const peak = Math.max(1, ...topRanking.map((row) => Number(row.nilai || 0)));
   const pageHeader = <PageHeader title="Produk" description="Lihat produk paling laku dan kontribusi penjualan.">
-    <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key })} />
+    <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key, bulan: null })} />
     <FilterPanel
       open={filterOpen}
       onOpenChange={setFilterOpen}
       statusValue={statusValue}
+      periodMonth={periodKey === 'custom' ? customMonth : ''}
+      showPeriodPicker
       productOptions={meta?.produk || []}
       supplierOptions={meta?.pemasok || []}
       productValue={productValue}
       supplierValue={supplierValue}
       supplierNote="Filter pemasok memakai hubungan pemasok pada data persediaan."
-      onApply={(form) => { updateUrl({ status: form.get('status') || DEFAULT_TRANSACTION_STATUS, open: null, produk: form.get('produk') || '', pemasok: form.get('pemasok') || '' }); setFilterOpen(false); }}
-      onReset={() => updateUrl({ periode: 'month', status: DEFAULT_TRANSACTION_STATUS, open: null, produk: '', pemasok: '' })}
+      onApply={(form) => {
+        const selectedMonth = form.get('bulan');
+        updateUrl({
+          ...(selectedMonth ? { periode: 'custom', bulan: selectedMonth } : periodKey === 'custom' ? { periode: 'month', bulan: null } : {}),
+          status: form.get('status') || DEFAULT_TRANSACTION_STATUS,
+          open: null,
+          produk: form.get('produk') || '',
+          pemasok: form.get('pemasok') || '',
+        });
+        setFilterOpen(false);
+      }}
+      onReset={() => updateUrl({ periode: 'month', bulan: null, status: DEFAULT_TRANSACTION_STATUS, open: null, produk: '', pemasok: '' })}
     />
   </PageHeader>;
 
@@ -111,7 +129,7 @@ function ProdukContent() {
   if (!meta?.penjualan?.akhir || (!topRanking.length && !groups.length)) return <main className="workspace">
     {pageHeader}
     <EmptyState title={COPY.emptyPeriodTitle} />
-    <button type="button" className="primary" onClick={() => updateUrl({ periode: 'month', status: DEFAULT_TRANSACTION_STATUS, open: null })}>{COPY.emptyAction}</button>
+    <button type="button" className="primary" onClick={() => updateUrl({ periode: 'month', bulan: null, status: DEFAULT_TRANSACTION_STATUS, open: null })}>{COPY.emptyAction}</button>
   </main>;
 
   return <main className="workspace">

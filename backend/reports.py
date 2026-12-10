@@ -103,6 +103,45 @@ def sales(cursor, filters):
     return {"total": total, "sebelumnya": previous, "tren": trend, "tren12": trend12}
 
 
+def sales_table(cursor, filters):
+    search = (filters.get("search") or "").strip()
+    query_filters = {
+        "awal": filters.get("awal"),
+        "akhir": filters.get("akhir"),
+        "status": filters.get("status"),
+        "supplier": filters.get("supplier"),
+        "produk": filters.get("produk"),
+        "search": f"%{search}%" if search else None,
+        "limit": filters["limit"],
+        "offset": filters["offset"],
+    }
+    filtered = """
+        FROM dw.fact_penjualan f
+        JOIN dw.dim_waktu w USING (waktu_id)
+        JOIN dw.dim_status_transaksi s USING (status_id)
+        JOIN dw.dim_produk p USING (produk_id)
+        WHERE (%(awal)s::date IS NULL OR w.tanggal >= %(awal)s)
+          AND (%(akhir)s::date IS NULL OR w.tanggal <= %(akhir)s)
+          AND (%(status)s::text IS NULL OR s.status = %(status)s)
+          AND (%(supplier)s::text IS NULL OR EXISTS (
+              SELECT 1 FROM dw.fact_persediaan fp JOIN dw.dim_supplier ds USING (supplier_id)
+              WHERE fp.produk_id = f.produk_id AND ds.nama_supplier = %(supplier)s
+          ))
+          AND (%(produk)s::text IS NULL OR p.barcode = %(produk)s)
+          AND (%(search)s::text IS NULL OR f.nomor_transaksi::text ILIKE %(search)s
+               OR p.nama_produk ILIKE %(search)s OR coalesce(p.barcode, '') ILIKE %(search)s)
+    """
+    total = rows(cursor, "SELECT count(*) AS jumlah " + filtered, query_filters)[0]["jumlah"]
+    result = rows(cursor, """
+        SELECT f.penjualan_id AS id, w.tanggal, f.nomor_transaksi, p.nama_produk AS produk,
+               p.barcode, f.kuantitas, f.harga_jual, f.subtotal, s.status
+    """ + filtered + """
+        ORDER BY w.tanggal DESC, f.nomor_transaksi DESC, f.penjualan_id DESC
+        LIMIT %(limit)s OFFSET %(offset)s
+    """, query_filters)
+    return {"baris": result, "total": total, "limit": query_filters["limit"], "offset": query_filters["offset"]}
+
+
 def products(cursor, filters):
     filters = {
         **filters,
@@ -312,6 +351,7 @@ def returns(cursor, filters):
         "akhir_pembanding": filters.get("akhir_pembanding"),
         "supplier": filters.get("supplier"),
         "produk": filters.get("produk"),
+        "tahun_tren": filters.get("tahun_tren"),
     }
     filtered = """
         FROM dw.fact_retur f JOIN dw.dim_waktu w USING (waktu_id)
@@ -340,7 +380,16 @@ def returns(cursor, filters):
     """, filters)[0]
     trend = rows(cursor, """
         WITH batas AS (
-            SELECT date_trunc('month', max(w.tanggal))::date AS bulan_akhir
+            SELECT CASE
+                       WHEN %(tahun_tren)s::integer IS NOT NULL
+                           THEN make_date(%(tahun_tren)s, 1, 1)
+                       ELSE (date_trunc('month', max(w.tanggal)) - interval '11 month')::date
+                   END AS bulan_awal,
+                   CASE
+                       WHEN %(tahun_tren)s::integer IS NOT NULL
+                           THEN make_date(%(tahun_tren)s, 12, 1)
+                       ELSE date_trunc('month', max(w.tanggal))::date
+                   END AS bulan_akhir
             FROM dw.fact_retur f JOIN dw.dim_waktu w USING (waktu_id)
             JOIN dw.dim_supplier s USING (supplier_id)
             JOIN dw.dim_produk p USING (produk_id)
@@ -349,7 +398,7 @@ def returns(cursor, filters):
         ),
         bulan AS (
             SELECT generate_series(
-                (SELECT bulan_akhir - interval '11 month' FROM batas),
+                (SELECT bulan_awal FROM batas),
                 (SELECT bulan_akhir FROM batas),
                 interval '1 month'
             )::date AS bulan
@@ -477,3 +526,9 @@ def dashboard_report(page, **filters):
     with database() as cursor:
         cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         return REPORTS[page](cursor, filters)
+
+
+def dashboard_sales_table(**filters):
+    with database() as cursor:
+        cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        return sales_table(cursor, filters)

@@ -7,13 +7,13 @@ from typing import Literal
 
 import psycopg2
 from dbfread import MissingMemoFile
-from fastapi import FastAPI, Header, HTTPException, UploadFile
+from fastapi import FastAPI, Header, HTTPException, Query, UploadFile
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .database import database, import_history, sales_dashboard, store_sales
 from .dbf_extract import extract_sales_dbf
-from .reports import dashboard_meta, dashboard_report
+from .reports import dashboard_meta, dashboard_report, dashboard_sales_table
 from .sales import parse_sales
 
 
@@ -89,6 +89,31 @@ def meta():
         return dashboard_meta(cursor)
 
 
+@app.get("/dashboard/penjualan/tabel")
+def sales_table_report(
+    awal: date | None = None,
+    akhir: date | None = None,
+    status: Literal["OPEN", "CLOSED"] | None = None,
+    supplier: str | None = None,
+    produk: str | None = None,
+    cari: str | None = Query(default=None, max_length=100),
+    halaman: int = Query(default=1, ge=1),
+    ukuran: int = Query(default=20, ge=1, le=100),
+):
+    if awal and akhir and awal > akhir:
+        raise HTTPException(422, "Tanggal awal harus lebih kecil atau sama dengan tanggal akhir.")
+    return dashboard_sales_table(
+        awal=awal,
+        akhir=akhir,
+        status=status,
+        supplier=supplier,
+        produk=produk,
+        search=cari,
+        limit=ukuran,
+        offset=(halaman - 1) * ukuran,
+    )
+
+
 @app.get("/dashboard/{page}")
 def report(
     page: Literal["penjualan", "produk", "persediaan", "supplier", "retur"],
@@ -99,6 +124,7 @@ def report(
     status: Literal["OPEN", "CLOSED"] | None = None,
     supplier: str | None = None,
     produk: str | None = None,
+    tahun_tren: int | None = Query(default=None, ge=1000, le=9999),
 ):
     if awal and akhir and awal > akhir:
         raise HTTPException(422, "Tanggal awal harus lebih kecil atau sama dengan tanggal akhir.")
@@ -113,4 +139,5 @@ def report(
         status=status,
         supplier=supplier,
         produk=produk,
+        tahun_tren=tahun_tren,
     )

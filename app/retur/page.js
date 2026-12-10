@@ -12,8 +12,8 @@ import EmptyState from '../components/EmptyState';
 import StatusBadge from '../components/StatusBadge';
 import { request } from '../lib/api';
 import { COPY } from '../lib/copy';
-import { currencyWhole, quantity } from '../lib/format';
-import { hitungPembanding, hitungSemua } from '../lib/periode';
+import { currencyWhole, monthYear, quantity } from '../lib/format';
+import { bulanValid, hitungBulanCustom, hitungPembanding, hitungSemua } from '../lib/periode';
 
 const PERIOD_KEYS = { month: 'bulan-ini', quarter: '3-bulan', year: 'tahun-ini' };
 
@@ -32,7 +32,11 @@ function deltaInfo(current, previous) {
 function ReturContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const periodKey = ['month', 'quarter', 'year', 'all'].includes(searchParams.get('periode')) ? searchParams.get('periode') : 'month';
+  const requestedPeriod = searchParams.get('periode');
+  const customMonth = searchParams.get('bulan') || '';
+  const periodKey = requestedPeriod === 'custom' && bulanValid(customMonth)
+    ? 'custom'
+    : ['month', 'quarter', 'year', 'all'].includes(requestedPeriod) ? requestedPeriod : 'month';
   const supplier = searchParams.get('pemasok') || '';
   const product = searchParams.get('produk') || '';
   const [meta, setMeta] = useState(null);
@@ -61,13 +65,16 @@ function ReturContent() {
     let active = true;
     const period = periodKey === 'all'
       ? hitungSemua(meta.retur.awal, meta.retur.akhir)
-      : hitungPembanding(meta.retur.akhir, PERIOD_KEYS[periodKey]);
+      : periodKey === 'custom'
+        ? hitungBulanCustom(customMonth)
+        : hitungPembanding(meta.retur.akhir, PERIOD_KEYS[periodKey]);
     const params = new URLSearchParams({
       awal: period.awal,
       akhir: period.akhir,
       awal_pembanding: period.awalPembanding,
       akhir_pembanding: period.akhirPembanding,
     });
+    if (periodKey === 'custom') params.set('tahun_tren', customMonth.slice(0, 4));
     if (supplier) params.set('supplier', supplier);
     if (product) params.set('produk', product);
     setLoading(true);
@@ -77,7 +84,7 @@ function ReturContent() {
       (failure) => { if (active) { setError(failure.message); setLoading(false); } },
     );
     return () => { active = false; };
-  }, [meta, periodKey, supplier, product, revision]);
+  }, [meta, periodKey, customMonth, supplier, product, revision]);
 
   const updateUrl = (changes) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -135,19 +142,40 @@ function ReturContent() {
     ? 'Data tahunan perlu dimuat ulang dari backend.'
     : periodKey === 'all'
       ? `Grafik total per tahun dari ${chartRows[0]?.label || '-'} hingga ${chartRows.at(-1)?.label || '-'}.`
-      : 'Grafik selalu menampilkan 12 bulan';
+      : periodKey === 'custom'
+        ? `Ringkasan untuk ${monthYear.format(new Date(`${customMonth}-01T00:00:00Z`))}; grafik menampilkan perkembangan tiap bulan pada tahun ${customMonth.slice(0, 4)}.`
+        : 'Grafik selalu menampilkan 12 bulan';
+  const firstReturnMonth = meta?.retur?.awal?.slice(0, 7) || '';
+  const lastReturnMonth = meta?.retur?.akhir?.slice(0, 7) || '';
+  const customMonthOutsideData = periodKey === 'custom'
+    && firstReturnMonth
+    && lastReturnMonth
+    && (customMonth < firstReturnMonth || customMonth > lastReturnMonth);
   const pageHeader = <PageHeader title="Barang Dikembalikan" description="Pantau tren dan nilai barang dikembalikan.">
-    <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key })} />
+    <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key, bulan: null })} />
     <FilterPanel
       open={filterOpen}
       onOpenChange={setFilterOpen}
+      periodMonth={periodKey === 'custom' ? customMonth : ''}
+      periodMin={firstReturnMonth}
+      periodMax={lastReturnMonth}
+      periodNote={lastReturnMonth ? `Data tersedia hingga ${monthYear.format(new Date(`${lastReturnMonth}-01T00:00:00Z`))}.` : ''}
+      showPeriodPicker
       supplierOptions={(data?.supplier || []).map((name) => ({ value: name, label: name }))}
       productOptions={(meta?.produk || [])}
       productValue={product}
       supplierValue={supplier}
       supplierNote="Filter pemasok memakai data pemasok pada barang dikembalikan."
-      onApply={(form) => { updateUrl({ pemasok: form.get('pemasok') || '', produk: form.get('produk') || '' }); setFilterOpen(false); }}
-      onReset={() => updateUrl({ periode: 'month', pemasok: '', produk: '' })}
+      onApply={(form) => {
+        const selectedMonth = form.get('bulan');
+        updateUrl({
+          ...(selectedMonth ? { periode: 'custom', bulan: selectedMonth } : periodKey === 'custom' ? { periode: 'month', bulan: null } : {}),
+          pemasok: form.get('pemasok') || '',
+          produk: form.get('produk') || '',
+        });
+        setFilterOpen(false);
+      }}
+      onReset={() => updateUrl({ periode: 'month', bulan: null, pemasok: '', produk: '' })}
     />
   </PageHeader>;
 
@@ -162,8 +190,13 @@ function ReturContent() {
   </main>;
   if (!unit && !value) return <main className="workspace">
     {pageHeader}
-    <EmptyState title="Belum ada barang dikembalikan pada periode ini" description="Pilih periode lain atau kembali ke bulan ini." />
-    <button type="button" className="primary" onClick={() => updateUrl({ periode: 'month', pemasok: '' })}>{COPY.emptyAction}</button>
+    <EmptyState
+      title="Belum ada barang dikembalikan pada periode ini"
+      description={customMonthOutsideData
+        ? `Data barang dikembalikan tersedia sampai ${monthYear.format(new Date(`${lastReturnMonth}-01T00:00:00Z`))}. Pilih bulan dalam rentang data atau kembali ke bulan terakhir yang tersedia.`
+        : "Pilih periode lain atau kembali ke bulan ini."}
+    />
+    <button type="button" className="primary" onClick={() => updateUrl({ periode: 'month', bulan: null, pemasok: '' })}>{COPY.emptyAction}</button>
   </main>;
 
   const unitDelta = deltaInfo(unit, Number(data?.sebelumnya?.unit_retur || 0));

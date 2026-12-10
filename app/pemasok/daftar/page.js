@@ -10,7 +10,7 @@ import EmptyState from '../../components/EmptyState';
 import { request } from '../../lib/api';
 import { COPY } from '../../lib/copy';
 import { quantity } from '../../lib/format';
-import { hitungPembanding, hitungSemua } from '../../lib/periode';
+import { bulanValid, hitungBulanCustom, hitungPembanding, hitungSemua } from '../../lib/periode';
 
 const PAGE_SIZE = 5;
 const PERIOD_KEYS = { month: 'bulan-ini', quarter: '3-bulan', year: 'tahun-ini' };
@@ -18,7 +18,11 @@ const PERIOD_KEYS = { month: 'bulan-ini', quarter: '3-bulan', year: 'tahun-ini' 
 function DaftarPemasokContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const periodKey = ['month', 'quarter', 'year', 'all'].includes(searchParams.get('periode')) ? searchParams.get('periode') : 'month';
+  const requestedPeriod = searchParams.get('periode');
+  const customMonth = searchParams.get('bulan') || '';
+  const periodKey = requestedPeriod === 'custom' && bulanValid(customMonth)
+    ? 'custom'
+    : ['month', 'quarter', 'year', 'all'].includes(requestedPeriod) ? requestedPeriod : 'month';
   const supplierValue = searchParams.get('pemasok') || searchParams.get('supplier') || '';
   const productValue = searchParams.get('produk') || '';
   const [meta, setMeta] = useState(null);
@@ -47,6 +51,8 @@ function DaftarPemasokContent() {
       ? meta.retur?.awal && meta.retur?.akhir
         ? hitungSemua(meta.retur.awal, meta.retur.akhir)
         : null
+      : periodKey === 'custom'
+        ? hitungBulanCustom(customMonth)
       : lastDate
         ? hitungPembanding(lastDate, PERIOD_KEYS[periodKey])
         : null;
@@ -62,7 +68,7 @@ function DaftarPemasokContent() {
       (failure) => { if (active) { setError(failure.message); setLoading(false); } },
     );
     return () => { active = false; };
-  }, [meta, periodKey, supplierValue, productValue]);
+  }, [meta, periodKey, customMonth, supplierValue, productValue]);
 
   const updateUrl = (changes) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -101,7 +107,7 @@ function DaftarPemasokContent() {
     { key: 'unit', label: 'Barang Dikembalikan', format: (value) => `${quantity(value)} unit` },
   ];
   const pageHeader = <PageHeader title="Daftar Lengkap Pemasok" description="Lihat jumlah produk dan barang dikembalikan.">
-    <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key })} />
+    <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key, bulan: null })} />
   </PageHeader>;
 
   if (error) return <main className="workspace">
