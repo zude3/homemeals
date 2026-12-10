@@ -110,7 +110,7 @@ Database `homemeals_dw`, skema `dw` (Kimball). 3 fakta, 4 dimensi.
 | Total penjualan | `SUM(f.subtotal)` pada periode |
 | Jumlah penjualan | `COUNT(DISTINCT (nomor_transaksi, waktu_id))` |
 | Patokan periode | `MAX(tanggal)` penjualan (dari endpoint meta), bukan hari ini |
-| Periode | Di Penjualan dan Produk tersedia Semua (tanggal penjualan paling awal sampai terakhir), Bulan ini, 3 bulan, dan Tahun ini. Rentang terbatas memakai pembanding **sama panjang** tepat sebelum `awal`; untuk Semua, pembandingnya adalah rentang sama panjang tepat sebelum tanggal penjualan paling awal. |
+| Periode | Di Penjualan dan Produk tersedia Semua (tanggal penjualan paling awal sampai terakhir), Bulan ini, 3 bulan, Tahun ini, serta bulan+tahun pilihan pengguna di "Filter lainnya". Rentang bulanan custom mencakup satu bulan kalender penuh. Rentang terbatas memakai pembanding **sama panjang** tepat sebelum `awal`; untuk Semua, pembandingnya adalah rentang sama panjang tepat sebelum tanggal penjualan paling awal. |
 | Naik/turun | `(sekarang - sebelumnya) / sebelumnya`; jika `sebelumnya` kosong atau 0 → tampil "-" |
 | Status transaksi | Pilihan Semua (parameter `status` tidak dikirim), Open (`status=OPEN`), atau Close (`status=CLOSED`). Default Semua jika `CONFIG.STATUS_OPEN_DEFAULT` aktif. |
 | Status stok | `Negatif` → Stok minus · `Nol` → Habis · `Positif` ≤ `AMBANG_MENIPIS` → Menipis · `Positif` > `AMBANG_MENIPIS` → Aman · `Tidak tercatat` → Belum tercatat (baris tambahan, tampil hanya jika jumlahnya > 0) |
@@ -119,7 +119,7 @@ Database `homemeals_dw`, skema `dw` (Kimball). 3 fakta, 4 dimensi.
 | Kurang laku | Produk yang terjual minimal sekali pada periode, urut terendah (backend sudah memakai `nilai > 0`) |
 | Pemasok tak dikenal | `supplier_id = 0`. Dipisah dari peringkat (baris khusus putus-putus, abu), tidak dihitung di "Total Pemasok" |
 | Retur | Nilai dari `nilai_retur`; hanya terkait penjualan lewat produk |
-| Grafik retur | Pilihan selain Semua menampilkan 12 bulan terakhir; Semua menampilkan total per tahun dari tahun pertama sampai terakhir di dataset |
+| Grafik retur | Custom menampilkan Januari–Desember pada tahun yang dipilih; periode selain Semua dan Custom menampilkan 12 bulan terakhir; Semua menampilkan total per tahun dari tahun pertama sampai terakhir di dataset |
 | Top N | 5 di layar utama |
 | Donut kelompok | 4 kelompok teratas + "Lainnya" |
 
@@ -149,6 +149,8 @@ export const CONFIG = {
 | persediaan | `{ snapshot, stok: [{nama, barcode, snapshot, stok, status, imputasi}], akhir_periode, slow_moving: [{nama, barcode, terjual, stok}] }` |
 | supplier | `{ total: {supplier, nilai_retur}, produk: [{nama, nilai}], retur: [{nama, nilai}] }` |
 | retur | `{ total: {nilai_retur, unit_retur}, tren: [{bulan, nilai}], supplier: [nama...] }` |
+
+Halaman `/penjualan/tabel` memakai `GET /dashboard/penjualan/tabel` untuk membaca baris penjualan sesuai periode dan filter aktif. Endpoint menerima `awal`, `akhir`, `status`, `supplier`, `produk`, `cari`, `halaman`, dan `ukuran`, serta mengembalikan `{baris, total, limit, offset}` dengan pencarian dan paginasi di backend.
 
 ### Perubahan backend yang dibutuhkan desain
 
@@ -203,14 +205,15 @@ body{background:var(--bg-page);color:var(--text)}
 
 ## 7. Spesifikasi halaman
 
-Semua halaman: desktop 1440 px, grid 12 kolom, margin 24, gutter 16; tablet (1024) dan ponsel (390) satu kolom. Footer: "Data penjualan sampai [tanggal]. Stok per [tanggal snapshot]." Pada Penjualan dan Produk, tombol periode: **Semua** (tanggal penjualan paling awal–terakhir) · **Bulan ini** (default) · **3 bulan** · **Tahun ini**. Pada Barang Dikembalikan, tombol **Semua** memakai tanggal retur paling awal–terakhir. Filter lanjutan di panel "Filter lainnya" dengan tombol "Terapkan" dan "Atur Ulang". Pada halaman Penjualan dan Produk, panel menyediakan pilihan status transaksi **Semua**, **Open**, dan **Close**. Setiap halaman memiliki state kosong ("Belum ada data untuk periode ini" + tombol "Kembali ke bulan ini") dan state galat ("Data belum bisa dimuat" + tombol "Coba lagi").
+Semua halaman: desktop 1440 px, grid 12 kolom, margin 24, gutter 16; tablet (1024) dan ponsel (390) satu kolom. Footer: "Data penjualan sampai [tanggal]. Stok per [tanggal snapshot]." Pada Penjualan dan Produk, tombol periode: **Semua** (tanggal penjualan paling awal–terakhir) · **Bulan ini** (default) · **3 bulan** · **Tahun ini**. Pada Barang Dikembalikan, tombol **Semua** memakai tanggal retur paling awal–terakhir. Panel "Filter lainnya" menyediakan pemilih bulan dan tahun custom (contoh: Februari 2025), diterapkan bersama filter lain melalui tombol "Terapkan"; pada Barang Dikembalikan, pemilih dibatasi sampai bulan terakhir yang tersedia di data retur. **Atur Ulang** mengembalikan periode ke Bulan ini. Persediaan tetap tanpa filter periode karena datanya selalu snapshot terbaru. Pada halaman Penjualan dan Produk, panel menyediakan pilihan status transaksi **Semua**, **Open**, dan **Close**. Setiap halaman memiliki state kosong ("Belum ada data untuk periode ini" + tombol "Kembali ke bulan ini") dan state galat ("Data belum bisa dimuat" + tombol "Coba lagi").
 
 ### 7.1 Penjualan (`/penjualan`)
 - Judul "Ringkasan Penjualan"; subjudul "Pantau penjualan toko Anda dengan mudah".
 - Kartu besar **Total Penjualan** (angka Rupiah penuh, tanpa desimal) dengan delta "dibanding periode sebelumnya", dan pintasan "Lihat Produk Terlaris" (→ `/produk`) serta "Cek Stok Menipis" (→ `/persediaan`).
-- Kartu **Naik atau Turun** (persen + panah + kata "naik"/"turun") dan kartu **Jumlah Penjualan** (struk).
+- Kartu **Naik atau Turun** (persen, panah + kata "naik"/"turun", dan nominal selisih terhadap periode sebelumnya) dan kartu **Jumlah Penjualan** (struk).
 - Kalimat penjelasan, mis. "Penjualan Oktober naik 8% dibanding September.", lalu grafik garis perkembangan penjualan. Pilihan **Semua** menampilkan total per tahun dari tahun pertama sampai tahun terakhir pada dataset (`tren`); sumbu X hanya menampilkan tahun. Periode lain menampilkan 12 bulan terakhir (`tren12`). Tahun tanpa penjualan diisi 0 dan nilai memakai label; sumbu Y dalam "juta".
 - Pilihan status di "Filter lainnya": Semua, Open, atau Close.
+- Pintasan "Lihat tabel penjualan" membuka `/penjualan/tabel` dengan filter periode, status, produk, dan pemasok yang sedang aktif. Pilihan "Bulan ini" memakai satu bulan kalender pada bulan dari tanggal penjualan terakhir; bulan custom juga memakai rentang kalender penuh yang dipilih. Rentang tanggal aktif ditampilkan di atas tabel. Tabel merinci setiap baris penjualan (tanggal, nomor transaksi, produk, jumlah, harga, subtotal, status), dapat dicari, dan menggunakan paginasi.
 
 ### 7.2 Produk (`/produk`)
 - Kartu **Peringkat Produk**: dua tab besar "Paling Laku" / "Kurang Laku", Top 5 (nomor, nama, bar horizontal, jumlah + "terjual"). Tab Kurang Laku memakai bar `--muted-bar`. Kalimat penjelasan di atas daftar. Tombol "Lihat detail lainnya" (→ `/produk/peringkat`, daftar lengkap).
@@ -233,7 +236,7 @@ Semua halaman: desktop 1440 px, grid 12 kolom, margin 24, gutter 16; tablet (102
 - 2 KPI: **Jumlah Barang Dikembalikan** (unit) dan **Nilai Barang Dikembalikan** (Rp), dengan keterangan "dari N dokumen retur".
 - Tombol periode: **Semua** (tanggal retur paling awal–terakhir) · **Bulan ini** (default) · **3 bulan** · **Tahun ini**. Tetap tampil pada state kosong agar periode lain bisa dipilih.
 - **Warna delta dibalik**: naik = merah, turun = hijau, selalu dengan panah dan kata.
-- **Perkembangan Setiap Bulan**: toggle "Jumlah Barang" / "Nilai (Rp)". Periode selain Semua menampilkan bar chart 12 bulan; Semua menampilkan total tahunan dari tahun pertama sampai tahun terakhir data retur, dengan sumbu X berisi tahun saja. Batang tertinggi oranye dengan label.
+- **Perkembangan Setiap Bulan**: toggle "Jumlah Barang" / "Nilai (Rp)". Filter custom menampilkan bar chart Januari–Desember pada tahun yang dipilih; periode lain selain Semua menampilkan 12 bulan terakhir. Semua menampilkan total tahunan dari tahun pertama sampai tahun terakhir data retur, dengan sumbu X berisi tahun saja. Batang tertinggi oranye dengan label.
 - **Paling Banyak Dikembalikan**: tab "Per Produk" (nama pemasok di baris bawah) / "Per Pemasok"; Top 5 + baris khusus "Tidak diketahui". Filter pemasok di "Filter lainnya".
 
 ### Istilah antarmuka

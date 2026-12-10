@@ -12,8 +12,8 @@ import PeriodButtons from '../components/PeriodButtons';
 import { request } from '../lib/api';
 import { CONFIG } from '../lib/config';
 import { COPY } from '../lib/copy';
-import { currency, date, number, quantity } from '../lib/format';
-import { hitungPembanding, hitungSemua } from '../lib/periode';
+import { currency, date, monthYear, number, quantity } from '../lib/format';
+import { bulanValid, hitungBulanCustom, hitungPembanding, hitungSemua } from '../lib/periode';
 
 const PERIOD_KEYS = { month: 'bulan-ini', quarter: '3-bulan', year: 'tahun-ini' };
 const PAGE_SIZE = 5;
@@ -21,7 +21,11 @@ const PAGE_SIZE = 5;
 function PemasokContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const periodKey = ['month', 'quarter', 'year', 'all'].includes(searchParams.get('periode')) ? searchParams.get('periode') : 'month';
+  const requestedPeriod = searchParams.get('periode');
+  const customMonth = searchParams.get('bulan') || '';
+  const periodKey = requestedPeriod === 'custom' && bulanValid(customMonth)
+    ? 'custom'
+    : ['month', 'quarter', 'year', 'all'].includes(requestedPeriod) ? requestedPeriod : 'month';
   const supplierValue = searchParams.get('pemasok') || '';
   const productValue = searchParams.get('produk') || '';
   const [meta, setMeta] = useState(null);
@@ -51,7 +55,9 @@ function PemasokContent() {
       ? meta.retur?.awal && meta.retur?.akhir
         ? hitungSemua(meta.retur.awal, meta.retur.akhir)
         : null
-      : hitungPembanding(lastDate, PERIOD_KEYS[periodKey]);
+      : periodKey === 'custom'
+        ? hitungBulanCustom(customMonth)
+        : hitungPembanding(lastDate, PERIOD_KEYS[periodKey]);
     const params = new URLSearchParams();
     if (period) {
       params.set('awal', period.awal);
@@ -66,7 +72,7 @@ function PemasokContent() {
       (failure) => { if (active) { setError(failure.message); setLoading(false); } },
     );
     return () => { active = false; };
-  }, [meta, periodKey, supplierValue, productValue, revision]);
+  }, [meta, periodKey, customMonth, supplierValue, productValue, revision]);
 
   const updateUrl = (changes) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -89,16 +95,23 @@ function PemasokContent() {
     <FilterPanel
       open={filterOpen}
       onOpenChange={setFilterOpen}
+      periodMonth={periodKey === 'custom' ? customMonth : ''}
+      showPeriodPicker
       supplierOptions={(data?.supplier || []).map((name) => ({ value: name, label: name }))}
       productOptions={(meta?.produk || [])}
       productValue={productValue}
       supplierValue={supplierValue}
       supplierNote="Filter pemasok memakai hubungan pemasok pada data persediaan; pada barang dikembalikan memakai data retur."
       onApply={(form) => {
-        updateUrl({ pemasok: form.get('pemasok') || '', produk: form.get('produk') || '' });
+        const selectedMonth = form.get('bulan');
+        updateUrl({
+          ...(selectedMonth ? { periode: 'custom', bulan: selectedMonth } : periodKey === 'custom' ? { periode: 'month', bulan: null } : {}),
+          pemasok: form.get('pemasok') || '',
+          produk: form.get('produk') || '',
+        });
         setFilterOpen(false);
       }}
-      onReset={() => updateUrl({ periode: 'month', pemasok: '', produk: '' })}
+      onReset={() => updateUrl({ periode: 'month', bulan: null, pemasok: '', produk: '' })}
     />
   </PageHeader>;
 
@@ -114,7 +127,11 @@ function PemasokContent() {
 
   const productPeak = Math.max(1, ...knownProducts.map((row) => Number(row.nilai || 0)));
   const returnPeak = Math.max(1, ...knownReturns.map((row) => Number(row.nilai || 0)));
-  const periodLabel = periodKey === 'all' ? 'Semua periode' : periodKey === 'month' ? 'Bulan ini' : periodKey === 'quarter' ? '3 bulan' : 'Tahun ini';
+  const periodLabel = periodKey === 'all' ? 'Semua periode'
+    : periodKey === 'month' ? 'Bulan ini'
+      : periodKey === 'quarter' ? '3 bulan'
+        : periodKey === 'year' ? 'Tahun ini'
+          : monthYear.format(new Date(`${customMonth}-01T00:00:00Z`));
 
   return <main className="workspace">
     {pageHeader}
@@ -154,7 +171,7 @@ function PemasokContent() {
           : `Ringkasan barang dikembalikan untuk ${periodLabel.toLowerCase()}.`
       }>
         <div className="supplier-chart-period">
-          <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key })} />
+          <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key, bulan: null })} />
         </div>
         {knownReturns.length ? <div className="ranked-list supplier-ranked-list">
           {knownReturns.map((row, index) => <div className="ranked-row" key={row.nama || index}>

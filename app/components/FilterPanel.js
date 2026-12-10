@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
+import { COPY } from '../lib/copy';
 
 export default function FilterPanel({
   openLabel = 'Filter lainnya',
@@ -9,6 +10,11 @@ export default function FilterPanel({
   productValue = '',
   supplierValue = '',
   statusValue,
+  periodMonth = '',
+  periodMin = '',
+  periodMax = '',
+  periodNote = '',
+  showPeriodPicker = false,
   supplierNote = '',
   open = false,
   onOpenChange,
@@ -43,6 +49,10 @@ export default function FilterPanel({
         <option value="OPEN">Open</option>
         <option value="CLOSED">Close</option>
       </select></label>}
+      {showPeriodPicker && <label htmlFor={`${id}-bulan`}>{COPY.filterMonthLabel}
+        <input key={periodMonth} id={`${id}-bulan`} name="bulan" type="month" defaultValue={periodMonth} min={periodMin || undefined} max={periodMax || undefined} />
+      </label>}
+      {periodNote && <p className="filter-note">{periodNote}</p>}
       {supplierNote && <p className="filter-note">{supplierNote}</p>}
       <div className="filter-actions">
         <button type="button" className="secondary" onClick={onReset}>Atur ulang</button>

@@ -101,7 +101,7 @@ tr:last-child td { border-bottom: 0; }
 .filter-panel { position: relative; }
 .filter-panel-body { position: absolute; z-index: 20; top: calc(100% + 10px); right: 0; display: grid; width: min(560px, calc(100vw - 48px)); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 16px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-card); }
 .filter-panel-body label { display: grid; min-width: 0; gap: 6px; }
-.filter-panel-body select { width: 100%; min-width: 0; min-height: 48px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); color: var(--text); padding: 8px 12px; }
+.filter-panel-body select, .filter-panel-body input[type="month"] { width: 100%; min-width: 0; min-height: 48px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); color: var(--text); padding: 8px 12px; }
 .filter-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
 .filter-note { grid-column: 1 / -1; color: var(--text-muted); font-size: 1rem; }
 .filter-toggle { grid-column: 1 / -1; display: flex !important; align-items: center; flex-direction: row; gap: 10px; min-height: 48px; }
@@ -109,6 +109,8 @@ tr:last-child td { border-bottom: 0; }
 .sales-kpi-grid .kpi-card:nth-child(2) strong { color: var(--accent-text); }
 .sales-shortcuts { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: -4px 0 12px; }
 .sales-chart { width: 100%; }
+.sales-table-search { display: flex; align-items: flex-end; gap: 12px; margin: 4px 0 16px; }
+.sales-table-search .stock-search { flex: 1; margin: 0; }
 .product-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .tab-pills { display: inline-flex; gap: 4px; margin-bottom: 16px; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--zebra); }
 .tab-pills button { min-height: 48px; border: 0; border-radius: var(--radius-pill); padding: 8px 16px; background: transparent; color: var(--text-muted); font-weight: 750; }
@@ -210,6 +212,7 @@ tr:last-child td { border-bottom: 0; }
   .stock-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stock-tabs button { padding-inline: 8px; }
   .pagination { flex-wrap: wrap; }
+  .sales-table-search { align-items: stretch; flex-direction: column; }
   .scatter-chart { height: 420px; }
   .kpi-grid { gap: 12px; }
 }

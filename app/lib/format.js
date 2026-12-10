@@ -17,6 +17,18 @@ export const month = new Intl.DateTimeFormat('id-ID', {
   timeZone: 'UTC',
 });
 
+export const monthYear = new Intl.DateTimeFormat('id-ID', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+export const monthYearShort = new Intl.DateTimeFormat('id-ID', {
+  month: 'long',
+  year: '2-digit',
+  timeZone: 'UTC',
+});
+
 export const date = new Intl.DateTimeFormat('id-ID', {
   dateStyle: 'long',
   timeZone: 'UTC',

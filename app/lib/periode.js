@@ -72,3 +72,32 @@ export function hitungSemua(tanggalAwal, tanggalTerakhir) {
     akhirPembanding: toIso(akhirPembanding),
   };
 }
+
+export function bulanValid(value) {
+  return typeof value === 'string'
+    && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
+    && Number(value.slice(0, 4)) >= 1000;
+}
+
+export function hitungBulanCustom(value) {
+  if (!bulanValid(value)) {
+    throw new TypeError('Bulan harus berformat YYYY-MM');
+  }
+
+  const [year, month] = value.split('-').map(Number);
+  const awal = new Date(Date.UTC(year, month - 1, 1));
+  const akhir = new Date(Date.UTC(year, month, 0));
+  const panjang = akhir.getUTCDate();
+  const akhirPembanding = new Date(awal);
+  akhirPembanding.setUTCDate(akhirPembanding.getUTCDate() - 1);
+  const awalPembanding = new Date(akhirPembanding);
+  awalPembanding.setUTCDate(awalPembanding.getUTCDate() - panjang + 1);
+  const toIso = (date) => date.toISOString().slice(0, 10);
+
+  return {
+    awal: toIso(awal),
+    akhir: toIso(akhir),
+    awalPembanding: toIso(awalPembanding),
+    akhirPembanding: toIso(akhirPembanding),
+  };
+}

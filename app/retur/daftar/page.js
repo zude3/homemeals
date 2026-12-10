@@ -10,7 +10,7 @@ import EmptyState from '../../components/EmptyState';
 import { request } from '../../lib/api';
 import { COPY } from '../../lib/copy';
 import { currencyWhole, quantity } from '../../lib/format';
-import { hitungPembanding, hitungSemua } from '../../lib/periode';
+import { bulanValid, hitungBulanCustom, hitungPembanding, hitungSemua } from '../../lib/periode';
 
 const PERIOD_KEYS = { month: 'bulan-ini', quarter: '3-bulan', year: 'tahun-ini' };
 const PAGE_SIZE = 5;
@@ -18,7 +18,11 @@ const PAGE_SIZE = 5;
 function DaftarContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const periodKey = ['month', 'quarter', 'year', 'all'].includes(searchParams.get('periode')) ? searchParams.get('periode') : 'month';
+  const requestedPeriod = searchParams.get('periode');
+  const customMonth = searchParams.get('bulan') || '';
+  const periodKey = requestedPeriod === 'custom' && bulanValid(customMonth)
+    ? 'custom'
+    : ['month', 'quarter', 'year', 'all'].includes(requestedPeriod) ? requestedPeriod : 'month';
   const supplier = searchParams.get('pemasok') || searchParams.get('supplier') || '';
   const product = searchParams.get('produk') || '';
   const [meta, setMeta] = useState(null);
@@ -48,7 +52,9 @@ function DaftarContent() {
     let active = true;
     const period = periodKey === 'all'
       ? hitungSemua(meta.retur.awal, meta.retur.akhir)
-      : hitungPembanding(meta.retur.akhir, PERIOD_KEYS[periodKey]);
+      : periodKey === 'custom'
+        ? hitungBulanCustom(customMonth)
+        : hitungPembanding(meta.retur.akhir, PERIOD_KEYS[periodKey]);
     const params = new URLSearchParams({ awal: period.awal, akhir: period.akhir });
     if (supplier) params.set('supplier', supplier);
     if (product) params.set('produk', product);
@@ -59,7 +65,7 @@ function DaftarContent() {
       (failure) => { if (active) { setError(failure.message); setLoading(false); } },
     );
     return () => { active = false; };
-  }, [meta, periodKey, supplier, product]);
+  }, [meta, periodKey, customMonth, supplier, product]);
 
   const updateUrl = (changes) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -78,11 +84,11 @@ function DaftarContent() {
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const visible = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  useEffect(() => setPage(1), [search, periodKey, supplier, product]);
+  useEffect(() => setPage(1), [search, periodKey, customMonth, supplier, product]);
 
   return <main className="workspace">
     <PageHeader title="Daftar Lengkap Barang Dikembalikan" description="Pantau barang yang dikembalikan dan pemasoknya.">
-      <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key })} />
+      <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key, bulan: null })} />
       <Link className="secondary" href={`/retur${searchParams.size ? `?${searchParams}` : ''}`}>Kembali</Link>
     </PageHeader>
     {error ? <div className="error" role="alert">{COPY.loadErrorTitle}: {error}</div>
@@ -102,6 +108,7 @@ function DaftarContent() {
                 { key: 'nilai', label: 'Nilai', format: (value) => currencyWhole(value) },
               ]}
               data={visible}
+              getRowKey={(row) => JSON.stringify([row.barcode, row.nama, row.supplier])}
             />
             <nav className="pagination" aria-label="Paginasi daftar barang dikembalikan">
               <button type="button" className="secondary" disabled={page === 1} onClick={() => setPage((value) => value - 1)}>‹ Sebelumnya</button>

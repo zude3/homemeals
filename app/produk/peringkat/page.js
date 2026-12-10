@@ -10,13 +10,17 @@ import EmptyState from '../../components/EmptyState';
 import { request } from '../../lib/api';
 import { COPY } from '../../lib/copy';
 import { quantity } from '../../lib/format';
-import { hitungPembanding, hitungSemua } from '../../lib/periode';
+import { bulanValid, hitungBulanCustom, hitungPembanding, hitungSemua } from '../../lib/periode';
 import { getTransactionStatus } from '../../lib/transaction-status';
 
 function PeringkatContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const periodKey = ['month', 'quarter', 'year', 'all'].includes(searchParams.get('periode')) ? searchParams.get('periode') : 'month';
+  const requestedPeriod = searchParams.get('periode');
+  const customMonth = searchParams.get('bulan') || '';
+  const periodKey = requestedPeriod === 'custom' && bulanValid(customMonth)
+    ? 'custom'
+    : ['month', 'quarter', 'year', 'all'].includes(requestedPeriod) ? requestedPeriod : 'month';
   const statusValue = getTransactionStatus(searchParams);
   const supplierValue = searchParams.get('pemasok') || '';
   const productValue = searchParams.get('produk') || '';
@@ -40,7 +44,9 @@ function PeringkatContent() {
     let active = true;
     const period = periodKey === 'all'
       ? hitungSemua(meta.penjualan.awal, meta.penjualan.akhir)
-      : hitungPembanding(meta.penjualan.akhir, { month: 'bulan-ini', quarter: '3-bulan', year: 'tahun-ini' }[periodKey]);
+      : periodKey === 'custom'
+        ? hitungBulanCustom(customMonth)
+        : hitungPembanding(meta.penjualan.akhir, { month: 'bulan-ini', quarter: '3-bulan', year: 'tahun-ini' }[periodKey]);
     const params = new URLSearchParams({ awal: period.awal, akhir: period.akhir });
     if (statusValue !== 'ALL') params.set('status', statusValue);
     if (supplierValue) params.set('supplier', supplierValue);
@@ -52,7 +58,7 @@ function PeringkatContent() {
       (failure) => { if (active) { setError(failure.message); setLoading(false); } },
     );
     return () => { active = false; };
-  }, [meta, periodKey, statusValue, supplierValue, productValue]);
+  }, [meta, periodKey, customMonth, statusValue, supplierValue, productValue]);
 
   const updateUrl = (changes) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -67,7 +73,7 @@ function PeringkatContent() {
 
   return <main className="workspace">
     <PageHeader title="Peringkat Produk" description="Daftar lengkap produk berdasarkan jumlah terjual.">
-      <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key })} />
+      <PeriodButtons value={periodKey} includeAll onChange={(key) => updateUrl({ periode: key, bulan: null })} />
       <Link className="secondary" href={`/produk${searchParams.size ? `?${searchParams}` : ''}`}>Kembali</Link>
     </PageHeader>
     {error ? <div className="error" role="alert">{COPY.loadErrorTitle}: {error}</div>

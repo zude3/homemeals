@@ -7,7 +7,7 @@ Prototipe lokal Next.js dan FastAPI untuk mengimpor penjualan ke skema HomeMeals
 Pasang Python 3.11+ dan Node.js 20.9+. Buka CMD atau PowerShell dari folder ini. Jalankan backend dalam terminal pertama.
 
 ```cmd
-python -m venv .venv
+python -3.13 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 .venv\Scripts\python.exe -m backend.run
 ```
